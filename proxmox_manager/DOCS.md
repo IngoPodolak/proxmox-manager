@@ -1,0 +1,98 @@
+# Proxmox Manager
+
+## Einrichtung
+
+1. Unter **Konfiguration** eintragen:
+   - **Proxmox-Host**: IP-Adresse des Proxmox-Servers, z. B. `192.168.0.10`
+   - **Anmeldung** `password`, **Benutzer** `root@pam`, **Passwort**
+2. App starten und **In der Seitenleiste anzeigen** einschalten.
+
+### Benutzer/Passwort oder API-Token?
+
+| | Benutzer + Passwort (`root@pam`) | API-Token |
+|---|---|---|
+| VMs/Container steuern, anlegen, ändern | ✓ | ✓ (je nach Rechten) |
+| Konsole (noVNC), Container-Terminal | ✓ | ✓ |
+| **Host-Shell und Community Scripts** | ✓ | ✗ (Proxmox erlaubt das nur für root@pam) |
+| PCI-Durchreichung | ✓ | eingeschränkt |
+
+Empfehlung: `root@pam` mit Passwort. Zwei-Faktor-Anmeldung wird nicht unterstützt.
+Das Passwort liegt nur in der App-Konfiguration (wie bei anderen Add-ons) und verlässt Home Assistant nur
+in Richtung Proxmox.
+
+**API-Token anlegen** (falls gewünscht): Proxmox → Rechenzentrum → Berechtigungen → API-Token →
+Hinzufügen, Benutzer `root@pam`, Token-ID z. B. `homeassistant`, Haken „Privilege Separation“ entfernen.
+In der App: `auth_method: token`, `token_id: root@pam!homeassistant`, `token_secret: <Geheimnis>`.
+
+### Cluster
+
+Die App liest den ganzen Cluster über einen Knoten. Unter **Weitere Cluster-Knoten** können zusätzliche
+Adressen stehen – fällt der erste Knoten aus, wird automatisch der nächste benutzt.
+
+## Schutz der Home-Assistant-VM
+
+Die App erkennt selbst, in welcher VM dieses Home Assistant läuft (über MAC- bzw. IP-Adresse; dafür
+sollte in der HA-VM der QEMU-Gast-Agent aktiv sein – bei HAOS ist er eingebaut). Alternativ die ID unter
+**ID der Home-Assistant-VM** eintragen.
+
+Für diese VM gilt:
+- Neustart, Herunterfahren, Ausschalten, Reset, Snapshot-Rücksprung, Wiederherstellen und Entfernen von
+  Hardware nur mit **doppelter Bestätigung** (Hinweis abhaken + Namen der VM eintippen).
+- **Löschen** und **In Vorlage umwandeln** sind gesperrt.
+- In Home Assistant gibt es für diese VM **nur Sensoren**, keine Schalter oder Tasten – so kann sich HA
+  nicht versehentlich per Automation selbst ausschalten.
+- Achtung: Nach **Herunterfahren** kann HA die VM nicht selbst wieder starten – dann nur über die
+  Proxmox-Oberfläche (Port 8006) oder am Server.
+
+## Home-Assistant-Entitäten
+
+Voraussetzung: Mosquitto-Broker-Add-on und MQTT-Integration. Die App legt automatisch an:
+
+- **Proxmox Manager**: Verbunden, VMs laufend, Container laufend, (Cluster-Quorum)
+- **je Knoten**: Online, CPU, RAM, RAM belegt/gesamt, Laufzeit, Last, Updates verfügbar, PVE-Version,
+  Kernel, Belegung und freier Platz je Speicher
+- **je VM/Container**: Läuft, Status, CPU, RAM, RAM belegt, Netzwerk empfangen/gesendet, Datenträger
+  lesen/schreiben, Laufzeit, IP-Adresse, Knoten – plus Schalter **Eingeschaltet** und Tasten **Starten,
+  Neustart, Herunterfahren, Ausschalten erzwingen, Zurücksetzen**
+
+Die Entitäts-IDs beginnen mit `pvm_<ID>_…`, z. B. `button.pvm_101_neustart`, `sensor.pvm_101_cpu`.
+Einzelne Gäste lassen sich unter **Home Assistant** in der Oberfläche ausblenden. Schalter und Tasten
+können in der Konfiguration ganz abgeschaltet werden (**Schalter und Tasten anlegen**).
+
+Beispiel – Test-VM jede Nacht herunterfahren:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "02:00:00"
+actions:
+  - action: button.press
+    target:
+      entity_id: button.pvm_103_herunterfahren
+```
+
+## Konsole und Shell
+
+- **VMs**: Bildschirm per noVNC, mit Strg+Alt+Entf, Windows-Taste, F-Tasten, Vollbild. Das
+  Tastaturlayout im Gast sollte zum eigenen passen (Optionen → Tastaturlayout, z. B. `de`).
+- **Container**: Terminal (xterm.js) mit Einfügen aus der Zwischenablage.
+- **Host-Shell**: Übersicht → Knoten → **Shell**.
+- Alles läuft über Home Assistant (Ingress) – Proxmox muss dafür nicht von außen erreichbar sein.
+
+## Community Scripts
+
+Unter **Community Scripts** sind alle Skripte von [community-scripts.org](https://community-scripts.org)
+(Container, VMs, Proxmox-Werkzeuge) durchsuchbar. **In Shell ausführen** öffnet die Host-Shell und gibt
+den Befehl automatisch ein; die Fragen des Skripts beantwortet man im Terminal. Die Liste wird alle
+12 Stunden aus GitHub aktualisiert.
+
+## ISO-Dateien
+
+**Speicher → ISO hinzufügen**: entweder direkt per Internetadresse auf Proxmox laden (am schnellsten)
+oder vom eigenen Rechner hochladen. Für Windows-VMs zusätzlich das VirtIO-Treiber-ISO laden:
+`https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso`
+
+## Noch nicht enthalten
+
+- Remotedesktop (RDP) im Browser – für Windows bitte vorerst die noVNC-Konsole nutzen
+- Firewall-, Benutzer- und Speicherverwaltung von Proxmox selbst (dafür weiter die Proxmox-Oberfläche)

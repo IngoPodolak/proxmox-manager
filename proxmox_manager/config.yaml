@@ -1,0 +1,54 @@
+name: Proxmox Manager
+version: "0.1.0"
+slug: proxmox_manager
+description: >-
+  Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
+  Hardware ändern, Konsole/Shell im Browser, Community Scripts und HA-Entitäten.
+url: https://github.com/IngoPodolak/proxmox-manager
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_icon: mdi:server
+panel_title: Proxmox
+panel_admin: true
+hassio_api: true
+hassio_role: default
+services:
+  - mqtt:want
+options:
+  host: ""
+  port: 8006
+  extra_hosts: []
+  auth_method: password
+  username: root@pam
+  password: ""
+  token_id: ""
+  token_secret: ""
+  verify_ssl: false
+  ha_vmid: 0
+  poll_seconds: 10
+  publish_entities: true
+  entity_actions: true
+  log_level: info
+schema:
+  host: str?
+  port: port
+  extra_hosts:
+    - str
+  auth_method: list(password|token)
+  username: str?
+  password: password?
+  token_id: str?
+  token_secret: password?
+  verify_ssl: bool
+  ha_vmid: int(0,999999999)
+  poll_seconds: int(5,300)
+  publish_entities: bool
+  entity_actions: bool
+  log_level: list(debug|info|warning|error)

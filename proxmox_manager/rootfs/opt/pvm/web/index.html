@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proxmox Manager</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m0 10h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2m1-6.5v1h2v-1zm0 10v1h2v-1zM9 6.5v1h2v-1zm0 10v1h2v-1z"/></svg> Proxmox Manager</div>
+  <nav>
+    <button data-tab="overview" class="active">Übersicht</button>
+    <button data-tab="create">Neu anlegen</button>
+    <button data-tab="scripts">Community Scripts</button>
+    <button data-tab="storage">Speicher</button>
+    <button data-tab="tasks">Aufgaben</button>
+    <button data-tab="ha">Home Assistant</button>
+  </nav>
+  <div class="hdr-right small muted" id="hdr-info"></div>
+</header>
+<div id="banner"></div>
+<main>
+  <section id="tab-overview"></section>
+  <section id="tab-guest" hidden></section>
+  <section id="tab-create" hidden></section>
+  <section id="tab-scripts" hidden></section>
+  <section id="tab-storage" hidden></section>
+  <section id="tab-tasks" hidden></section>
+  <section id="tab-ha" hidden></section>
+</main>
+<dialog id="dlg"><form method="dialog" id="dlg-body"></form></dialog>
+<div id="toast"></div>
+<script src="app.js"></script>
+<script src="guest.js"></script>
+<script src="create.js"></script>
+<script src="scripts.js"></script>
+<script src="storage.js"></script>
+<script src="tasks.js"></script>
+<script src="ha.js"></script>
+</body>
+</html>

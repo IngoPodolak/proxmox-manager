@@ -1,0 +1,16 @@
+html, body { margin: 0; height: 100%; background: #000; color: #e8eaed; font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+#bar { display: flex; gap: 6px; align-items: center; padding: 5px 8px; background: #1c1f25; border-bottom: 1px solid #2c3038; height: 36px; box-sizing: border-box; }
+#bar b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+#bar .sp { flex: 1; }
+#bar button, #menu button { font: inherit; background: #2c3038; color: #e8eaed; border: 1px solid #3a3f48; border-radius: 6px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
+#bar button:hover, #menu button:hover { border-color: #e57000; }
+#bar button.on { background: #e57000; border-color: #e57000; }
+.st { color: #9aa1ab; font-size: 12px; }
+.st.ok { color: #2e9d57; } .st.bad { color: #d64545; }
+#menu { position: absolute; right: 8px; top: 38px; background: #1c1f25; border: 1px solid #2c3038; border-radius: 8px; padding: 6px; display: grid; gap: 4px; z-index: 5; }
+#menu[hidden] { display: none; }
+#screen { position: absolute; top: 36px; left: 0; right: 0; bottom: 0; }
+#screen.term { padding: 4px; box-sizing: border-box; }
+.msg { color: #9aa1ab; padding: 40px; text-align: center; }
+.msg button { margin-top: 12px; font: inherit; background: #e57000; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+@media (max-width: 600px) { #keys, #scale { display: none; } }

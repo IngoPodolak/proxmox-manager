@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konsole</title>
+<link rel="stylesheet" href="console.css">
+</head>
+<body>
+<div id="bar">
+  <b id="title">Konsole</b>
+  <span id="st" class="st">Verbinde …</span>
+  <span class="sp"></span>
+  <button id="cad" title="Strg+Alt+Entf senden">Strg+Alt+Entf</button>
+  <button id="keys" title="Weitere Tasten">Tasten ▾</button>
+  <button id="scale" title="An Fenster anpassen">Anpassen</button>
+  <button id="full" title="Vollbild">Vollbild</button>
+  <button id="re" title="Neu verbinden">Neu verbinden</button>
+</div>
+<div id="menu" hidden>
+  <button data-k="tab">Alt+Tab</button><button data-k="win">Windows-Taste</button><button data-k="esc">Esc</button>
+  <button data-k="f2">F2</button><button data-k="f8">F8</button><button data-k="f12">F12</button><button data-k="del">Entf</button>
+  <button data-k="ctrlaltf1">Strg+Alt+F1</button><button data-k="ctrlaltf2">Strg+Alt+F2</button>
+</div>
+<div id="screen"></div>
+<script type="module" src="console.js"></script>
+</body>
+</html>

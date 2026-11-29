@@ -1,0 +1,36 @@
+configuration:
+  host:
+    name: Proxmox host
+    description: IP address or hostname of the Proxmox server, e.g. 192.168.0.10 (no https://, no port).
+  port:
+    name: Port
+    description: Port of the Proxmox web UI (default 8006).
+  extra_hosts:
+    name: Additional cluster nodes
+    description: Cluster only – fallback addresses if the first node is unreachable.
+  auth_method:
+    name: Authentication
+    description: "password = user + password (required for host shell and community scripts), token = API token."
+  username:
+    name: User
+    description: e.g. root@pam
+  password:
+    name: Password
+  token_id:
+    name: API token ID
+    description: "Format: user@realm!tokenname"
+  token_secret:
+    name: API token secret
+  verify_ssl:
+    name: Verify certificate
+  ha_vmid:
+    name: Home Assistant VM ID
+    description: 0 = detect automatically. This VM is specially protected.
+  poll_seconds:
+    name: Poll interval (seconds)
+  publish_entities:
+    name: Create Home Assistant entities
+  entity_actions:
+    name: Create switches and buttons
+  log_level:
+    name: Log level

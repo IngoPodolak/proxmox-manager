@@ -1,0 +1,39 @@
+configuration:
+  host:
+    name: Proxmox-Host
+    description: IP-Adresse oder Name des Proxmox-Servers, z. B. 192.168.0.10 (ohne https:// und ohne Port).
+  port:
+    name: Port
+    description: Port der Proxmox-Weboberfläche (Standard 8006).
+  extra_hosts:
+    name: Weitere Cluster-Knoten
+    description: Nur bei einem Cluster – Adressen weiterer Knoten, falls der erste nicht erreichbar ist.
+  auth_method:
+    name: Anmeldung
+    description: "password = Benutzer + Passwort (nötig für Host-Shell und Community Scripts), token = API-Token."
+  username:
+    name: Benutzer
+    description: z. B. root@pam
+  password:
+    name: Passwort
+  token_id:
+    name: API-Token-ID
+    description: "Format: benutzer@realm!tokenname, z. B. root@pam!homeassistant"
+  token_secret:
+    name: API-Token-Geheimnis
+  verify_ssl:
+    name: Zertifikat prüfen
+    description: Nur einschalten, wenn Proxmox ein gültiges Zertifikat hat (Standard ist selbst signiert).
+  ha_vmid:
+    name: ID der Home-Assistant-VM
+    description: 0 = automatisch erkennen. Diese VM wird besonders geschützt.
+  poll_seconds:
+    name: Abfrageintervall (Sekunden)
+  publish_entities:
+    name: Entitäten in Home Assistant anlegen
+    description: Geräte und Sensoren für Knoten, Speicher, VMs und Container über MQTT.
+  entity_actions:
+    name: Schalter und Tasten anlegen
+    description: Ein/Aus-Schalter und Tasten (Neustart, Herunterfahren …) für jede VM und jeden Container.
+  log_level:
+    name: Protokollstufe

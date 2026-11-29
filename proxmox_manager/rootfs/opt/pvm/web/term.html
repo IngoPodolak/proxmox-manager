@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal</title>
+<link rel="stylesheet" href="vendor/xterm/xterm.css">
+<link rel="stylesheet" href="console.css">
+</head>
+<body>
+<div id="bar">
+  <b id="title">Terminal</b>
+  <span id="st" class="st">Verbinde …</span>
+  <span class="sp"></span>
+  <button id="paste" title="Text aus der Zwischenablage einfügen">Einfügen</button>
+  <button id="ctrlc" title="Strg+C senden">Strg+C</button>
+  <button id="full" title="Vollbild">Vollbild</button>
+  <button id="re" title="Neu verbinden">Neu verbinden</button>
+</div>
+<div id="screen" class="term"></div>
+<script src="vendor/xterm/xterm.js"></script>
+<script src="vendor/xterm/addon-fit.js"></script>
+<script src="term.js"></script>
+</body>
+</html>

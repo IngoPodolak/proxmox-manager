@@ -1,0 +1,232 @@
+"""Proxmox Manager – Einstiegspunkt: Hintergrund-Abfrage, HA-Entitäten und Weboberfläche (Ingress)."""
+import asyncio
+import json
+import logging
+import os
+import re
+import signal
+import sys
+
+from aiohttp import web
+
+from . import config
+from .actions import Actions
+from .console import Consoles
+from .mqtt import MqttBridge
+from .pve import Pve, PveError
+from .scripts import Scripts
+from .state import State
+
+VERSION = "0.1.0"
+WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
+INGRESS_IP = "172.30.32.2"
+
+log = logging.getLogger("pvm")
+
+
+class App:
+    def __init__(self):
+        self.opts = config.load_options()
+        logging.basicConfig(level=getattr(logging, str(self.opts["log_level"]).upper(), logging.INFO),
+                            format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
+        logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
+        self.version = VERSION
+        self.settings = config.Settings()
+        self.pve = Pve(self.opts)
+        self.state = State(self)
+        self.actions = Actions(self)
+        self.consoles = Consoles(self)
+        self.scripts = Scripts(self)
+        self.mqtt = MqttBridge(self)
+        self.state.listeners.append(self.mqtt.publish)
+        self._bg = set()
+
+    def bg(self, coro):
+        t = asyncio.ensure_future(coro)
+        self._bg.add(t)
+        t.add_done_callback(self._bg.discard)
+
+    def kick(self, delay=1.5):
+        """Nach einer Aktion den Zustand schnell auffrischen (Oberfläche + HA-Entitäten)."""
+        async def run():
+            for d in (delay, 4):
+                await asyncio.sleep(d)
+                try:
+                    await self.state.poll()
+                    self.mqtt.publish()
+                except Exception as err:  # noqa: BLE001
+                    log.debug("Auffrischen: %s", err)
+        self.bg(run())
+
+    # ------------------------------------------------------------ API
+    async def api_get(self, path, q):
+        a = self.actions
+        if path == "overview":
+            snap = self.state.snapshot()
+            snap.update(mqtt=self.mqtt.status(), scripts=self.scripts.status(), app_version=VERSION,
+                        consoles=self.consoles.active, hidden_entities=self.settings.data.get("hidden_entities"),
+                        entity_actions=self.opts.get("entity_actions", True))
+            return snap
+        routes = {
+            "guest": a.detail, "guest/rrd": a.rrd, "guest/backups": a.backups,
+            "node/rrd": a.node_rrd, "node/info": a.node_info, "node/isos": a.isos, "node/hardware": a.hardware,
+            "node/templates": a.templates, "storage/content": a.storage_content, "nextid": a.nextid,
+            "tasks": a.tasks, "task": a.task_log,
+        }
+        if path in routes:
+            return await routes[path](q)
+        if path == "node/updates":
+            n = self.state.nodes.get(q["node"]) or {}
+            return {"updates": n.get("updates"), "list": n.get("update_list") or []}
+        if path == "scripts":
+            self.bg(self.scripts.ensure())
+            return {"status": self.scripts.status(), "items": self.scripts.list()}
+        raise KeyError(path)
+
+    async def api_post(self, path, body):
+        a = self.actions
+        routes = {
+            "power": a.power, "config": a.set_config, "resize": a.resize, "move_disk": a.move_disk,
+            "unlink_disk": a.unlink_disk, "snapshot": a.snapshot, "backup": a.backup, "restore": a.restore,
+            "volume/delete": a.delete_volume, "clone": a.clone, "migrate": a.migrate, "delete": a.delete_guest,
+            "template": a.template, "create/vm": a.create_vm, "create/ct": a.create_ct,
+            "template/download": a.download_template, "download_url": a.download_url, "node/power": a.node_power,
+            "node/refresh_updates": a.refresh_updates,
+        }
+        if path in routes:
+            res = await routes[path](body)
+            self.kick()
+            return res
+        if path == "console":
+            return await self.consoles.open(body)
+        if path == "scripts/refresh":
+            self.bg(self.scripts.ensure(force=True))
+            return {"ok": True}
+        if path == "settings/entities":
+            vmid = int(body["vmid"])
+            with self.settings.lock:
+                hidden = set(self.settings.data.get("hidden_entities") or [])
+                if body.get("enabled"):
+                    hidden.discard(vmid)
+                else:
+                    hidden.add(vmid)
+                self.settings.data["hidden_entities"] = sorted(hidden)
+                self.settings.save()
+            self.mqtt.publish()
+            return {"ok": True}
+        raise KeyError(path)
+
+
+def build_web(app):
+    @web.middleware
+    async def guard(request, handler):
+        if not config.DEV and request.remote not in (INGRESS_IP, "127.0.0.1"):
+            raise web.HTTPForbidden(text="Nur über Home Assistant (Ingress) erreichbar")
+        return await handler(request)
+
+    def jresp(data, status=200):
+        return web.json_response(data, status=status, dumps=lambda o: json.dumps(o, ensure_ascii=False, default=str),
+                                 headers={"Cache-Control": "no-store"})
+
+    async def call(fn, *args):
+        try:
+            return jresp(await fn(*args))
+        except PveError as e:
+            return jresp({"error": str(e)}, e.status)
+        except KeyError as e:
+            return jresp({"error": f"Nicht gefunden: {e}"}, 404)
+        except (ValueError, TypeError) as e:
+            return jresp({"error": str(e)}, 400)
+        except Exception as e:  # noqa: BLE001
+            log.exception("API-Fehler")
+            return jresp({"error": str(e)}, 500)
+
+    async def api_get(request):
+        return await call(app.api_get, request.match_info["path"], dict(request.query))
+
+    async def api_post(request):
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except json.JSONDecodeError:
+            return jresp({"error": "Ungültiges JSON"}, 400)
+        return await call(app.api_post, request.match_info["path"], body or {})
+
+    async def upload(request):
+        q = request.query
+        size = request.content_length or int(q.get("size") or 0)
+        name = q.get("filename", "")
+        if not size or not re.match(r"^[\w.+-]+$", name):
+            return jresp({"error": "Datei oder Dateiname fehlt"}, 400)
+
+        async def stream():
+            async for chunk in request.content.iter_chunked(1 << 20):
+                yield chunk
+        return await call(app.pve.upload, q["node"], q["storage"], q.get("content", "iso"), name, stream(), size)
+
+    async def console_ws(request):
+        return await app.consoles.ws(request)
+
+    async def static(request):
+        name = request.match_info.get("name") or "index.html"
+        full = os.path.realpath(os.path.join(WEB_DIR, name))
+        if not full.startswith(WEB_DIR + os.sep) or not os.path.isfile(full):
+            raise web.HTTPNotFound()
+        if name.endswith(".html"):
+            with open(full, "rb") as fh:
+                body = fh.read()
+            # Versionsnummer an eigene Skripte/Styles hängen, damit nach Updates neu geladen wird
+            body = re.sub(rb'(src|href)="((?!vendor/)[\w./-]+\.(?:js|css))"',
+                          lambda m: m.group(1) + b'="' + m.group(2) + b"?v=" + VERSION.encode() + b'"', body)
+            return web.Response(body=body, content_type="text/html", charset="utf-8",
+                                headers={"Cache-Control": "no-cache"})
+        resp = web.FileResponse(full, headers={"Cache-Control": "public, max-age=86400"})
+        if full.endswith(".js"):
+            resp.content_type = "text/javascript"
+        return resp
+
+    w = web.Application(middlewares=[guard], client_max_size=1024 ** 2 * 8)
+    w.router.add_get("/api/{path:.+}", api_get)
+    w.router.add_post("/api/{path:.+}", api_post)
+    w.router.add_put("/upload", upload)
+    w.router.add_get("/ws/console", console_ws)
+    w.router.add_get("/", static)
+    w.router.add_get("/{name:.+}", static)
+    return w
+
+
+async def main_async():
+    app = App()
+    loop = asyncio.get_running_loop()
+    await app.pve.start()
+    app.mqtt.start(loop)
+    if not app.pve.configured:
+        log.warning("Proxmox ist noch nicht eingerichtet – bitte in der App-Konfiguration Host und Zugangsdaten "
+                    "eintragen und die App neu starten.")
+    poller = asyncio.ensure_future(app.state.loop())
+    app.bg(app.scripts.ensure())
+    runner = web.AppRunner(build_web(app), access_log=None)
+    await runner.setup()
+    port = int(os.environ.get("PVM_PORT", "8099"))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    log.info("Proxmox Manager %s – Weboberfläche auf Port %s bereit", VERSION, port)
+    stop = asyncio.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:
+            pass
+    await stop.wait()
+    log.info("Beende …")
+    poller.cancel()
+    app.mqtt.shutdown()
+    await runner.cleanup()
+    await app.pve.close()
+
+
+def main():
+    asyncio.run(main_async())
+
+
+if __name__ == "__main__":
+    main()

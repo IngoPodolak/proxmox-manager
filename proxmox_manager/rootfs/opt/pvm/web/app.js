@@ -1,0 +1,375 @@
+"use strict";
+// Proxmox Manager – Weboberfläche (läuft über HA-Ingress, daher nur relative URLs)
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const S = { tab: "overview", ov: null, guestKey: null, filter: "all", search: "", timer: null, busy: {} };
+
+// ---------------------------------------------------------------- Symbole
+const ICONS = {
+  vm: "M21 16H3V4h18m0-2H3c-1.11 0-2 .89-2 2v12a2 2 0 0 0 2 2h7v2H8v2h8v-2h-2v-2h7a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2",
+  lxc: "M21 16.5c0 .38-.21.71-.53.88l-7.9 4.44c-.16.12-.36.18-.57.18s-.41-.06-.57-.18l-7.9-4.44A.99.99 0 0 1 3 16.5v-9c0-.38.21-.71.53-.88l7.9-4.44c.16-.12.36-.18.57-.18s.41.06.57.18l7.9 4.44c.32.17.53.5.53.88zM12 4.15 5 8.09v7.82l7 3.94 7-3.94V8.09z",
+  ha: "M12 3 2 12h3v8h14v-8h3zm0 4.2a2 2 0 0 1 1 3.73V13l2.3-2.3a2 2 0 1 1 1.05 1.05L13 15.1V18h-2v-4.9l-3.35-3.35A2 2 0 1 1 8.7 8.7L11 11V10.93A2 2 0 0 1 12 7.2",
+  node: "M4 3h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m0 10h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2m1-6.5v1h2v-1zm0 10v1h2v-1zM9 6.5v1h2v-1zm0 10v1h2v-1z",
+  play: "M8 5.14v14l11-7z",
+  stop: "M6 6h12v12H6z",
+  pause: "M14 19h4V5h-4M6 19h4V5H6z",
+  power: "M16.56 5.44l-1.45 1.45A5.97 5.97 0 0 1 18 12a6 6 0 0 1-6 6 6 6 0 0 1-6-6c0-2.17 1.16-4.06 2.88-5.12L7.44 5.44A7.96 7.96 0 0 0 4 12a8 8 0 0 0 8 8 8 8 0 0 0 8-8c0-2.72-1.36-5.12-3.44-6.56M13 3h-2v10h2",
+  restart: "M12 4a8 8 0 0 1 8 8h-2a6 6 0 0 0-6-6v3L8 5l4-4zm0 16a8 8 0 0 1-8-8h2a6 6 0 0 0 6 6v-3l4 4-4 4z",
+  term: "M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z",
+  disk: "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2m6 2a6 6 0 0 0-6 6c0 3.31 2.69 6 6 6a6 6 0 0 0 6-6 6 6 0 0 0-6-6m0 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4m-5 10a1 1 0 1 0 0 2 1 1 0 0 0 0-2",
+  cpu: "M9 9h6v6H9zm-2 10h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-2h2V9h-2V7a2 2 0 0 0-2-2h-2V3h-2v2h-2V3H9v2H7a2 2 0 0 0-2 2v2H3v2h2v2H3v2h2v2a2 2 0 0 0 2 2m0-12h10v10H7z",
+  ram: "M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-1v2h-2v-2h-3v2h-2v-2h-3v2H8v-2H5v2H3v-2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1m2 3v4h2v-4zm4 0v4h2v-4zm4 0v4h2v-4zm4 0v4h2v-4z",
+  net: "M7 15h2v3h2v-3h2v3h2v-3h2v3h2V9h-4V6H9v3H5v9h2z",
+  cd: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 13a3 3 0 1 1 0-6 3 3 0 0 1 0 6",
+  usb: "M15 7v4h1v2h-3V5h2l-3-4-3 4h2v8H8v-2.07A2.2 2.2 0 0 0 7 6.8 2.2 2.2 0 0 0 6 10.93V13a2 2 0 0 0 2 2h3v3.05a2.2 2.2 0 1 0 2 0V15h3a2 2 0 0 0 2-2v-2h1V7z",
+  more: "M12 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4m0-6a2 2 0 1 1 0 4 2 2 0 0 1 0-4m0-6a2 2 0 1 1 0 4 2 2 0 0 1 0-4",
+  open: "M14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3m-2 16H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2z",
+  plus: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z",
+  trash: "M19 4h-3.5l-1-1h-5l-1 1H5v2h14M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6z",
+  snap: "M4 4h3l2-2h6l2 2h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2m8 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10m0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6",
+  edit: "M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75z",
+  win: "M3 12V6.75l6-1.32v6.48zm17-9v8.75l-10 .15V5.21zM3 13l6 .09v6.81l-6-1.15zm17 .25V22l-10-1.91V13.1z",
+  linux: "M12 2c-1.7 0-3 1.6-3 4 0 1.2.2 2.2-.6 3.4C7 11.4 5 14 5 17c0 1 .4 2 1 2.6-.6.4-1 1-1 1.4 0 .6.6 1 2 1h2c.8 0 1.4-.4 1.7-1h2.6c.3.6.9 1 1.7 1h2c1.4 0 2-.4 2-1 0-.4-.4-1-1-1.4.6-.6 1-1.6 1-2.6 0-3-2-5.6-3.4-7.6-.8-1.2-.6-2.2-.6-3.4 0-2.4-1.3-4-3-4m-1 3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6m2 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6m-1 3c.7 0 1.5.4 1.5.8s-.8.8-1.5.8-1.5-.4-1.5-.8.8-.8 1.5-.8",
+  other: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1 17h-2v-2h2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 0 0 14 9a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.68-.93 2.25",
+  backup: "M12 3a9 9 0 0 0-9 9H0l4 4 4-4H5a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 12 3m-1 5v5l4.25 2.52.77-1.28-3.52-2.09V8z",
+  copy: "M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z",
+};
+const icon = (n, cls = "") => `<svg viewBox="0 0 24 24" class="${cls}"><path fill="currentColor" d="${ICONS[n] || ICONS.other}"/></svg>`;
+
+// ---------------------------------------------------------------- Formatierung
+function fmtBytes(b, dec) {
+  if (b == null || isNaN(b)) return "–";
+  const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]; let i = 0; let v = Number(b);
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  const d = dec ?? (v >= 100 || i === 0 ? 0 : 1);
+  return v.toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: 0 }) + " " + u[i];
+}
+const fmtRate = (b) => fmtBytes(b) + "/s";
+const fmtPct = (v) => (v == null ? "–" : (Math.round(v * 10) / 10).toLocaleString("de-DE") + " %");
+const fmtTime = (t) => (t ? new Date(t * 1000).toLocaleString("de-DE") : "–");
+function fmtUptime(s) {
+  if (!s) return "–";
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d) return `${d} T ${h} h`;
+  if (h) return `${h} h ${m} min`;
+  return `${m} min`;
+}
+const STATUS = { running: "läuft", stopped: "gestoppt", paused: "pausiert", suspended: "angehalten", online: "online", offline: "offline", unknown: "unbekannt" };
+const stLabel = (s) => STATUS[s] || s;
+const js = (v) => esc(JSON.stringify(v));
+function meter(label, used, total, txt) {
+  const pct = total ? Math.min(100, (100 * used) / total) : 0;
+  const cls = pct > 90 ? "bad" : pct > 75 ? "warn" : "";
+  return `<div class="meter"><div class="lbl"><span>${esc(label)}</span><b>${txt ?? fmtPct(pct)}</b></div><div class="mbar ${cls}"><div style="width:${pct.toFixed(1)}%"></div></div></div>`;
+}
+
+// ---------------------------------------------------------------- API
+async function apiGet(path, params) {
+  const qs = params ? "?" + new URLSearchParams(params).toString() : "";
+  const r = await fetch("api/" + path + qs);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+async function apiPost(path, body) {
+  const r = await fetch("api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function toast(msg, ms = 3800) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); }
+async function act(fn, okMsg) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); setTimeout(refresh, 1200); return r ?? true; }
+  catch (e) { toast("Fehler: " + e.message, 7000); return null; }
+}
+
+// ---------------------------------------------------------------- Dialoge
+function formData(f) {
+  const out = {};
+  for (const el of f.querySelectorAll("[name]")) {
+    if (el.type === "checkbox") out[el.name] = el.checked;
+    else if (el.type === "radio") { if (el.checked) out[el.name] = el.value; }
+    else if (el.type === "number") out[el.name] = el.value === "" ? null : Number(el.value);
+    else out[el.name] = el.value;
+  }
+  return out;
+}
+function btns(okLabel = "OK", cls = "primary", cancel = "Abbrechen") {
+  return `<div class="actions">${cancel ? `<button class="btn" value="cancel" formnovalidate>${esc(cancel)}</button>` : ""}<button class="btn ${cls}" value="ok">${esc(okLabel)}</button></div>`;
+}
+function ask(html, opts = {}) {
+  return new Promise((res) => {
+    const d = $("#dlg"), f = $("#dlg-body");
+    if (d.open) d.close();
+    d.className = opts.wide ? "wide" : "";
+    f.innerHTML = html;
+    let data = null;
+    f.onsubmit = (ev) => {
+      const b = ev.submitter;
+      if (b && b.value && b.value !== "cancel") { data = formData(f); data._btn = b.value; }
+    };
+    d.onclose = () => { d.onclose = null; res(data); };
+    d.showModal();
+    if (opts.onOpen) opts.onOpen(f);
+  });
+}
+async function confirmDlg(title, text, okLabel = "OK", danger = false) {
+  return !!(await ask(`<h2>${esc(title)}</h2><p>${text}</p>${btns(okLabel, danger ? "danger solid" : "primary")}`));
+}
+function info(title, html) { return ask(`<h2>${esc(title)}</h2>${html}${btns("Schließen", "", null)}`, { wide: true }); }
+
+// Doppelte Bestätigung für die eigene HA-VM
+async function haConfirm(g, what, extra = "") {
+  if (!g.is_ha) return {};
+  const a = await ask(`<h2>⚠ Home-Assistant-VM</h2>
+    <div class="danger-box"><b>„${esc(g.name)}“ ist die VM, in der dieses Home Assistant läuft.</b><br>
+    ${esc(what)} unterbricht Home Assistant – Automationen, Dashboards und auch diese Oberfläche sind weg, bis HA wieder läuft.${extra ? "<br><br>" + extra : ""}</div>
+    <label class="check"><input type="checkbox" name="ok" required> <span>Ich habe verstanden, dass Home Assistant dabei unterbrochen wird.</span></label>
+    ${btns("Weiter", "danger solid")}`);
+  if (!a) return null;
+  const b = await ask(`<h2>Zweite Bestätigung</h2>
+    <p>Zum Bestätigen bitte den Namen der VM genau eingeben: <b class="mono">${esc(g.name)}</b></p>
+    <input type="text" name="name" required autocomplete="off" style="width:100%" placeholder="${esc(g.name)}">
+    ${btns(what + " – wirklich", "danger solid")}`);
+  if (!b) return null;
+  if (b.name.trim() !== g.name) { toast("Name stimmt nicht überein – abgebrochen"); return null; }
+  return { confirm_ha: true, confirm_name: g.name };
+}
+
+const POWER_LABEL = { start: "Starten", shutdown: "Herunterfahren", reboot: "Neustarten", stop: "Ausschalten erzwingen", reset: "Zurücksetzen", suspend: "Pausieren", resume: "Fortsetzen" };
+async function power(g, action) {
+  let extra = {};
+  if (g.is_ha && action !== "start" && action !== "resume") {
+    const hint = (action === "shutdown" || action === "stop")
+      ? "Nach dem Ausschalten kann Home Assistant die VM <b>nicht selbst wieder starten</b> – das geht dann nur über die Proxmox-Oberfläche (Port 8006) oder am Server."
+      : "Nach dem Neustart ist Home Assistant in der Regel nach 1–3 Minuten wieder erreichbar.";
+    extra = await haConfirm(g, POWER_LABEL[action], hint);
+    if (!extra) return;
+  } else if (action === "stop" || action === "reset") {
+    if (!(await confirmDlg(POWER_LABEL[action], `„${esc(g.name)}“ wird sofort ${action === "stop" ? "ausgeschaltet" : "zurückgesetzt"} – wie Stecker ziehen. Nicht gespeicherte Daten im Gast gehen verloren.`, POWER_LABEL[action], true))) return;
+  } else if (action === "shutdown" || action === "reboot") {
+    if (!(await confirmDlg(POWER_LABEL[action], `„${esc(g.name)}“ ${action === "shutdown" ? "herunterfahren" : "neu starten"}?`, POWER_LABEL[action]))) return;
+  }
+  S.busy[g.key] = action;
+  render();
+  await act(() => apiPost("power", { type: g.type, vmid: g.vmid, action, ...extra }), `${POWER_LABEL[action]}: ${g.name}`);
+  setTimeout(() => { delete S.busy[g.key]; render(); }, 4000);
+}
+
+// Konsole/Terminal in neuem Fenster
+function openConsole(params, embed) {
+  const url = (params.kind === "term" || !params.vmid ? "term.html?" : "console.html?") + new URLSearchParams(params).toString();
+  if (embed) return url;
+  window.open(url, "pvm_" + (params.vmid || params.node || "x") + (params.script ? "_s" : ""), "width=1100,height=760");
+  return url;
+}
+
+// ---------------------------------------------------------------- Navigation
+function showTab(tab, push = true) {
+  S.tab = tab;
+  $$("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab || (tab === "guest" && b.dataset.tab === "overview")));
+  $$("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + tab));
+  if (push) location.hash = tab === "guest" ? `guest/${S.guestKey}` : tab;
+  render(true);
+}
+function openGuest(key) { S.guestKey = key; S.gtab = S.gtab && S.lastGuest === key ? S.gtab : "summary"; S.lastGuest = key; showTab("guest"); }
+function fromHash() {
+  const h = location.hash.replace(/^#/, "");
+  if (h.startsWith("guest/")) { S.guestKey = h.slice(6); showTab("guest", false); }
+  else if (h && $(`nav button[data-tab="${h}"]`)) showTab(h, false);
+  else showTab("overview", false);
+}
+$$("nav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+window.addEventListener("hashchange", () => { const want = location.hash.replace(/^#/, ""); const cur = S.tab === "guest" ? `guest/${S.guestKey}` : S.tab; if (want !== cur) fromHash(); });
+
+// ---------------------------------------------------------------- Laden & Anzeigen
+async function refresh() {
+  try {
+    S.ov = await apiGet("overview");
+    S.loadError = null;
+  } catch (e) {
+    S.loadError = e.message;
+  }
+  render();
+}
+function guestByKey(k) { return (S.ov?.guests || []).find((g) => g.key === k); }
+function render(full = false) {
+  renderBanner();
+  const ov = S.ov;
+  $("#hdr-info").innerHTML = ov ? `${ov.cluster ? "Cluster " + esc(ov.cluster.name) + " · " : ""}${ov.version ? "PVE " + esc(ov.version) : ""}${ov.host ? " · " + esc(ov.host) : ""}` : "";
+  if (S.tab === "overview") renderOverview();
+  else if (S.tab === "guest") renderGuest(full);
+  else if (S.tab === "create") renderCreate(full);
+  else if (S.tab === "scripts") renderScripts(full);
+  else if (S.tab === "storage") renderStorage(full);
+  else if (S.tab === "tasks") renderTasks(full);
+  else if (S.tab === "ha") renderHA(full);
+}
+function renderBanner() {
+  const b = $("#banner");
+  const ov = S.ov;
+  let html = "";
+  if (S.loadError) html = `<div class="banner bad">Die App antwortet nicht: ${esc(S.loadError)}</div>`;
+  else if (ov && !ov.configured) html = `<div class="banner warn"><b>Noch nicht eingerichtet.</b> Bitte in Home Assistant unter <i>Einstellungen → Apps → Proxmox Manager → Konfiguration</i> die Adresse des Proxmox-Servers und die Zugangsdaten eintragen und die App neu starten.</div>`;
+  else if (ov && ov.error) html = `<div class="banner bad"><b>Proxmox meldet einen Fehler:</b> ${esc(ov.error)}</div>`;
+  if (b.innerHTML !== html) b.innerHTML = html;
+}
+
+function guestTile(g) {
+  const run = g.status === "running";
+  const busy = S.busy[g.key];
+  const ic = g.is_ha ? "ha" : g.type === "qemu" ? "vm" : "lxc";
+  const memPct = g.maxmem ? (100 * g.mem) / g.maxmem : 0;
+  return `<div class="guest${g.template ? " tpl" : ""}" data-key="${esc(g.key)}">
+    <div class="top"><div class="gicon ${g.type}${g.is_ha ? " ha" : ""}">${icon(ic)}</div>
+      <div class="grow"><div class="name" title="${esc(g.name)}">${esc(g.name)}</div>
+        <div class="sub"><span class="dot ${esc(g.status)}"></span>${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(stLabel(g.status))}
+        · ${g.type === "qemu" ? "VM" : "CT"} ${g.vmid}${S.ov.nodes.length > 1 ? " · " + esc(g.node) : ""}${g.template ? ' · <span class="badge">Vorlage</span>' : ""}${g.is_ha ? ' <span class="badge ha">dieses HA</span>' : ""}${g.lock ? ` <span class="badge warn">${esc(g.lock)}</span>` : ""}</div></div></div>
+    ${run ? `<div class="meters2">${meter("CPU", g.cpu, 1, fmtPct(g.cpu * 100))}${meter("RAM", g.mem, g.maxmem, fmtBytes(g.mem) + " / " + fmtBytes(g.maxmem))}</div>`
+      : `<div class="small muted">${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"} · ${fmtBytes(g.maxmem)} RAM · ${fmtBytes(g.maxdisk)} Festplatte</div>`}
+    <div class="row spread"><div class="small muted ellip">${run ? (g.ips?.length ? esc(g.ips[0]) : "") + (g.uptime ? (g.ips?.length ? " · " : "") + "seit " + fmtUptime(g.uptime) : "") : ""}</div>
+      <div class="quick">${g.template ? "" : run
+        ? `<button class="btn icon ghost" title="Konsole" data-q="console">${icon("term")}</button><button class="btn icon ghost" title="Neustarten" data-q="reboot">${icon("restart")}</button><button class="btn icon ghost" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
+        : `<button class="btn icon ghost" title="Starten" data-q="start">${icon("play")}</button>`}</div></div>
+    ${g.tags?.length ? `<div class="tags">${g.tags.map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}</div>` : ""}
+  </div>`;
+}
+
+function nodeCard(n) {
+  const on = n.status === "online";
+  const rootfs = n.rootfs || {};
+  const stor = (S.ov.storages || []).filter((s) => s.node === n.name && s.maxdisk);
+  return `<div class="card node-card">
+    <div class="node-head"><div class="ic">${icon("node")}</div>
+      <div class="grow"><b>${esc(n.name)}</b> <span class="dot ${esc(n.status)}"></span> <span class="small muted">${esc(stLabel(n.status))}${n.uptime ? " · seit " + fmtUptime(n.uptime) : ""}</span>
+        <div class="small muted ellip">${esc(n.cpumodel || "")}${n.cpus ? ` · ${n.cpus} Threads` : ""}${n.pveversion ? " · " + esc(n.pveversion.replace("pve-manager/", "PVE ")) : ""}</div></div>
+      <div class="row">${n.updates ? `<button class="btn" data-n="updates" data-node="${esc(n.name)}"><span class="badge warn">${n.updates}</span> Updates</button>` : ""}
+        <button class="btn" data-n="shell" data-node="${esc(n.name)}" ${on ? "" : "disabled"}>${icon("term")} Shell</button>
+        <button class="btn icon" data-n="more" data-node="${esc(n.name)}" title="Mehr">${icon("more")}</button></div></div>
+    ${on ? `<div class="meters3">${meter("CPU", n.cpu, 1, fmtPct(n.cpu * 100) + (n.loadavg ? ` · Last ${n.loadavg[0].toLocaleString("de-DE")}` : ""))}
+      ${meter("RAM", n.mem, n.maxmem, fmtBytes(n.mem) + " / " + fmtBytes(n.maxmem))}
+      ${meter("Systemplatte", rootfs.used ?? n.disk, rootfs.total ?? n.maxdisk, fmtBytes(rootfs.used ?? n.disk) + " / " + fmtBytes(rootfs.total ?? n.maxdisk))}</div>
+      ${stor.length ? `<div class="grid small" style="margin-top:4px">${stor.map((s) => meter(`Speicher ${s.storage}`, s.disk, s.maxdisk, fmtBytes(s.disk) + " / " + fmtBytes(s.maxdisk))).join("")}</div>` : ""}` : ""}
+  </div>`;
+}
+
+function renderOverview() {
+  const el = $("#tab-overview");
+  const ov = S.ov;
+  if (!ov) { el.innerHTML = `<div class="empty"><span class="spinner"></span> Lade …</div>`; return; }
+  const q = S.search.trim().toLowerCase();
+  let gs = ov.guests.filter((g) => {
+    if (S.filter === "qemu" && g.type !== "qemu") return false;
+    if (S.filter === "lxc" && g.type !== "lxc") return false;
+    if (S.filter === "running" && g.status !== "running") return false;
+    if (S.filter === "stopped" && g.status === "running") return false;
+    if (q && !(`${g.name} ${g.vmid} ${(g.tags || []).join(" ")} ${(g.ips || []).join(" ")} ${g.node}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  const tpl = gs.filter((g) => g.template);
+  gs = gs.filter((g) => !g.template);
+  const cnt = (f) => ov.guests.filter(f).length;
+  const focused = document.activeElement && document.activeElement.id === "ov-search";
+  el.innerHTML = `
+    ${ov.nodes.map(nodeCard).join("") || (ov.configured && !ov.error ? `<div class="card empty"><span class="spinner"></span> Verbinde mit Proxmox …</div>` : "")}
+    ${ov.cluster ? `<div class="small muted" style="margin:-8px 0 12px">Cluster „${esc(ov.cluster.name)}“ · ${ov.cluster.nodes} Knoten · Quorum ${ov.cluster.quorate ? '<span class="badge ok">ok</span>' : '<span class="badge bad">fehlt</span>'}</div>` : ""}
+    <div class="toolbar">
+      <div class="pills">${[["all", "Alle", cnt(() => true)], ["qemu", "VMs", cnt((g) => g.type === "qemu")], ["lxc", "Container", cnt((g) => g.type === "lxc")], ["running", "Laufend", cnt((g) => g.status === "running")], ["stopped", "Gestoppt", cnt((g) => g.status !== "running")]]
+        .map(([k, l, c]) => `<button data-f="${k}" class="${S.filter === k ? "active" : ""}">${l} <span class="muted">${c}</span></button>`).join("")}</div>
+      <input type="text" id="ov-search" placeholder="Suchen: Name, ID, Tag, IP …" value="${esc(S.search)}">
+      <button class="btn primary" id="ov-new">${icon("plus")} Neu anlegen</button>
+    </div>
+    ${gs.length ? `<div class="grid">${gs.map(guestTile).join("")}</div>` : `<div class="card empty">${ov.guests.length ? "Keine Treffer" : "Noch keine VMs oder Container"}</div>`}
+    ${tpl.length ? `<h3>Vorlagen</h3><div class="grid">${tpl.map(guestTile).join("")}</div>` : ""}`;
+  const s = $("#ov-search");
+  if (focused) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  s.oninput = () => { S.search = s.value; renderOverview(); };
+  $$("[data-f]", el).forEach((b) => (b.onclick = () => { S.filter = b.dataset.f; renderOverview(); }));
+  $("#ov-new").onclick = () => showTab("create");
+  $$(".guest", el).forEach((t) => (t.onclick = (ev) => {
+    const q2 = ev.target.closest("[data-q]");
+    const g = guestByKey(t.dataset.key);
+    if (!g) return;
+    if (q2) {
+      ev.stopPropagation();
+      if (q2.dataset.q === "console") openConsole({ type: g.type, vmid: g.vmid, kind: g.type === "lxc" ? "term" : "vnc", title: g.name });
+      else power(g, q2.dataset.q);
+      return;
+    }
+    openGuest(g.key);
+  }));
+  $$("[data-n]", el).forEach((b) => (b.onclick = () => nodeAction(b.dataset.node, b.dataset.n)));
+}
+
+async function nodeAction(node, what) {
+  if (what === "shell") return openConsole({ node, kind: "term" });
+  if (what === "updates") {
+    const u = await apiGet("node/updates", { node }).catch((e) => ({ list: [], error: e.message }));
+    const r = await ask(`<h2>Updates für ${esc(node)}</h2>
+      <p class="muted small">Proxmox prüft stündlich auf Updates. Installiert werden sie in der Shell mit <span class="mono">apt-get dist-upgrade</span> – dort siehst du jeden Schritt und bestätigst selbst.</p>
+      <div class="table-wrap" style="max-height:50vh"><table><tr><th>Paket</th><th>Installiert</th><th>Neu</th></tr>
+      ${(u.list || []).map((p) => `<tr><td class="mono">${esc(p.package)}</td><td class="mono small">${esc(p.old || "")}</td><td class="mono small">${esc(p.new)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Keine Updates</td></tr>`}</table></div>
+      <div class="actions"><button class="btn" value="cancel" formnovalidate>Schließen</button><button class="btn" value="check">Jetzt prüfen</button><button class="btn primary" value="install">In Shell installieren</button></div>`, { wide: true });
+    if (r?._btn === "install") openConsole({ node, kind: "term", command: "update" });
+    if (r?._btn === "check") act(() => apiPost("node/refresh_updates", { node }), "Paketliste wird aktualisiert …");
+    return;
+  }
+  if (what === "more") {
+    const r = await ask(`<h2>Knoten ${esc(node)}</h2>
+      <div class="actions" style="justify-content:flex-start"><button class="btn" value="shell">${icon("term")} Shell öffnen</button><button class="btn" value="updates">Updates anzeigen</button>
+      <button class="btn danger" value="reboot">${icon("restart")} Server neu starten</button><button class="btn danger" value="shutdown">${icon("power")} Server herunterfahren</button></div>
+      ${btns("Schließen", "", null).replace('value="ok"', 'value="cancel"')}`);
+    if (!r) return;
+    if (r._btn === "shell" || r._btn === "updates") return nodeAction(node, r._btn);
+    if (r._btn === "reboot" || r._btn === "shutdown") {
+      const lbl = r._btn === "reboot" ? "Neustart" : "Herunterfahren";
+      const ha = (S.ov.guests || []).find((g) => g.is_ha && g.node === node);
+      const a = await ask(`<h2>⚠ Server ${esc(node)}: ${lbl}</h2>
+        <div class="danger-box">Dabei werden <b>alle VMs und Container</b> auf diesem Server beendet${ha ? " – <b>auch dieses Home Assistant</b>" : ""}.
+        ${r._btn === "shutdown" ? "<br><br>Danach muss der Server von Hand (Einschaltknopf/WOL) wieder eingeschaltet werden." : ""}</div>
+        <label class="check"><input type="checkbox" name="ok" required> <span>Ich habe verstanden, dass alle Gäste auf ${esc(node)} beendet werden.</span></label>
+        <div class="field"><span>Zur Bestätigung den Knotennamen eingeben: <b class="mono">${esc(node)}</b></span><input type="text" name="name" required autocomplete="off"></div>
+        ${btns(lbl + " – wirklich", "danger solid")}`);
+      if (!a) return;
+      if (a.name.trim() !== node) return toast("Name stimmt nicht – abgebrochen");
+      act(() => apiPost("node/power", { node, command: r._btn, confirm_ha: true, confirm_name: node }), `${lbl} von ${node} ausgelöst`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Diagramme
+function lineChart(points, series, opts = {}) {
+  // points: [{time, ...}], series: [{key, color, label, scale?}]
+  const W = 600, H = 130, P = 4;
+  if (!points.length) return `<svg viewBox="0 0 ${W} ${H}"></svg>`;
+  const t0 = points[0].time, t1 = points[points.length - 1].time || t0 + 1;
+  let max = opts.max ?? 0;
+  if (opts.max == null) for (const p of points) for (const s of series) max = Math.max(max, (p[s.key] || 0) * (s.scale || 1));
+  max = max || 1;
+  const x = (t) => P + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * P);
+  const y = (v) => H - P - (v / max) * (H - 2 * P);
+  const paths = series.map((s) => {
+    let d = "";
+    let pen = false;
+    for (const p of points) {
+      const v = p[s.key];
+      if (v == null || isNaN(v)) { pen = false; continue; }
+      d += (pen ? "L" : "M") + x(p.time).toFixed(1) + " " + y(v * (s.scale || 1)).toFixed(1);
+      pen = true;
+    }
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`;
+  }).join("");
+  const grid = [0.25, 0.5, 0.75].map((f) => `<line x1="0" x2="${W}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="var(--line)" stroke-dasharray="3 4"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${paths}</svg>
+    <div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join("")}<span style="margin-left:auto">max ${esc(opts.fmt ? opts.fmt(max) : max.toFixed(1))}</span></div>`;
+}
+
+// ---------------------------------------------------------------- Start
+// erst starten, wenn alle Skripte (guest.js, create.js …) geladen sind
+window.addEventListener("DOMContentLoaded", () => {
+  fromHash();
+  refresh();
+  S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+});
