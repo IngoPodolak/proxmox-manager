@@ -22,6 +22,7 @@ DEFAULT_OPTIONS = {
     "token_id": "",
     "token_secret": "",
     "verify_ssl": False,
+    "ssl_fingerprint": "",
     "ha_vmid": 0,
     "poll_seconds": 10,
     "publish_entities": True,

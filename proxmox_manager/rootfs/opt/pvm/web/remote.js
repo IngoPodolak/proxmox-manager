@@ -15,7 +15,7 @@
 
   function status(txt, cls = "") { const s = $("#st"); s.textContent = txt; s.className = "st " + cls; }
   async function api(path, body) {
-    const r = body ? await fetch("api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) : await fetch("api/" + path);
+    const r = body ? await fetch("api/" + path, { method: "POST", headers: { "Content-Type": "application/json", "X-PVM": "1" }, body: JSON.stringify(body) }) : await fetch("api/" + path);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || r.statusText);
     return d;

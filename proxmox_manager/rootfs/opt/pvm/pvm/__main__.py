@@ -35,6 +35,7 @@ class App:
         self.version = VERSION
         self.settings = config.Settings()
         self.pve = Pve(self.opts)
+        self.pve.settings = self.settings
         self.state = State(self)
         self.actions = Actions(self)
         self.consoles = Consoles(self)
@@ -70,7 +71,9 @@ class App:
             snap.update(mqtt=self.mqtt.status(), scripts=self.scripts.status(), app_version=VERSION,
                         consoles=self.consoles.active, hidden_entities=self.settings.data.get("hidden_entities"),
                         entity_actions=self.opts.get("entity_actions", True), external=self.external.public(),
-                        remote_sessions=self.remote.active)
+                        remote_sessions=self.remote.active, cert_warning=self.pve.cert_warning,
+                        cert_fingerprints={h: Pve.fmt_fp(f) for h, f in self.pve.fingerprints.items()},
+                        cert_pinned=bool(self.pve.pin))
             return snap
         routes = {
             "guest": a.detail, "guest/rrd": a.rrd, "guest/backups": a.backups,
@@ -120,6 +123,10 @@ class App:
             res = await self.remote.save(body)
             self.state._ips_time = 0          # Ports bald neu prüfen
             return res
+        if path == "settings/accept_cert":
+            await self.pve.check_certs()
+            self.pve.accept_certs()
+            return {"ok": True}
         if path == "scripts/refresh":
             self.bg(self.scripts.ensure(force=True))
             return {"ok": True}
@@ -138,11 +145,32 @@ class App:
         raise KeyError(path)
 
 
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
+
+
+def check_names(d):
+    """Knoten-/Speichernamen und Typ prüfen, bevor sie in Proxmox-Adressen landen."""
+    for k in ("node", "storage", "target"):
+        v = d.get(k)
+        if v not in (None, "") and not NAME_OK.match(str(v)):
+            raise ValueError(f"Ungültiger Wert für {k}")
+    if d.get("type") not in (None, "", "qemu", "lxc"):
+        raise ValueError("Ungültiger Typ")
+
+
 def build_web(app):
     @web.middleware
     async def guard(request, handler):
         if not config.DEV and request.remote not in (INGRESS_IP, "127.0.0.1"):
             raise web.HTTPForbidden(text="Nur über Home Assistant (Ingress) erreichbar")
+        # Schutz vor Cross-Site-Anfragen: ändernde Anfragen nur mit eigener Kopfzeile, die fremde Seiten
+        # ohne CORS-Freigabe nicht setzen können
+        if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("X-PVM") != "1":
+            raise web.HTTPForbidden(text="Anfrage ohne gültige Kennung abgelehnt")
+        if request.method == "OPTIONS":
+            raise web.HTTPForbidden()
+        # Websockets (Konsole/Fernzugang) brauchen eine einmalige Sitzungs-ID, die es nur über eine
+        # geschützte POST-Anfrage gibt – dadurch sind auch sie gegen fremde Seiten abgesichert.
         return await handler(request)
 
     def jresp(data, status=200):
@@ -152,6 +180,9 @@ def build_web(app):
     async def call(fn, *args):
         what = (args[0] if args and isinstance(args[0], str) else getattr(fn, "__name__", ""))
         try:
+            for a in args:
+                if isinstance(a, dict):
+                    check_names(a)
             return jresp(await fn(*args))
         except PveError as e:
             log.warning("Aktion %s abgelehnt: %s", what, e)
@@ -186,6 +217,12 @@ def build_web(app):
         async def stream():
             async for chunk in request.content.iter_chunked(1 << 20):
                 yield chunk
+        try:
+            check_names(dict(q))
+        except ValueError as e:
+            return jresp({"error": str(e)}, 400)
+        if q.get("content", "iso") not in ("iso", "vztmpl", "import"):
+            return jresp({"error": "Ungültiger Inhaltstyp"}, 400)
         return await call(app.pve.upload, q["node"], q["storage"], q.get("content", "iso"), name, stream(), size)
 
     async def console_ws(request):
@@ -243,6 +280,10 @@ async def main_async():
     app = App()
     loop = asyncio.get_running_loop()
     await app.pve.start()
+    try:
+        await app.pve.check_certs()
+    except Exception as err:  # noqa: BLE001
+        log.debug("Zertifikatsprüfung: %s", err)
     app.mqtt.start(loop)
     if not app.pve.configured:
         log.warning("Proxmox ist noch nicht eingerichtet – bitte in der App-Konfiguration Host und Zugangsdaten "

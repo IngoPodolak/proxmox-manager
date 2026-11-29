@@ -74,7 +74,7 @@ async function apiGet(path, params) {
   return data;
 }
 async function apiPost(path, body) {
-  const r = await fetch("api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const r = await fetch("api/" + path, { method: "POST", headers: { "Content-Type": "application/json", "X-PVM": "1" }, body: JSON.stringify(body || {}) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
@@ -251,6 +251,7 @@ function renderBanner() {
   let html = "";
   if (S.loadError) html = `<div class="banner bad">Die App antwortet nicht: ${esc(S.loadError)}</div>`;
   else if (ov && !ov.configured) html = `<div class="banner warn"><b>Noch nicht eingerichtet.</b> Bitte in Home Assistant unter <i>Einstellungen → Apps → Proxmox Manager → Konfiguration</i> die Adresse des Proxmox-Servers und die Zugangsdaten eintragen und die App neu starten.</div>`;
+  else if (ov && ov.cert_warning) html = `<div class="banner bad"><b>Sicherheitswarnung:</b> Das Zertifikat von Proxmox (${esc(ov.cert_warning.join(", "))}) hat sich geändert. Das passiert nach einer Neuinstallation oder einem neuen Zertifikat – oder wenn sich jemand im Netz dazwischenschaltet. Die App sendet das Passwort so lange nicht. Prüfen und bestätigen unter <a href="#ha">Home Assistant</a>.</div>`;
   else if (ov && ov.error) html = `<div class="banner bad"><b>Proxmox meldet einen Fehler:</b> ${esc(ov.error)}</div>`;
   if (b.innerHTML !== html) b.innerHTML = html;
 }

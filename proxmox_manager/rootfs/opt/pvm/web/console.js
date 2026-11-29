@@ -23,7 +23,7 @@ async function connect() {
   status("Verbinde …");
   let sess;
   try {
-    const r = await fetch("api/console", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch("api/console", { method: "POST", headers: { "Content-Type": "application/json", "X-PVM": "1" },
       body: JSON.stringify({ kind: "vnc", type: q.get("type"), vmid: Number(q.get("vmid")) }) });
     sess = await r.json();
     if (!r.ok) throw new Error(sess.error || r.statusText);

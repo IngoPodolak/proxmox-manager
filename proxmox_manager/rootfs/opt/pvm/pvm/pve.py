@@ -5,6 +5,7 @@ Community Scripts) oder mit API-Token. Bei mehreren Hosts (Cluster) wird automat
 nächsten erreichbaren Host gewechselt.
 """
 import asyncio
+import hashlib
 import logging
 import ssl
 import time
@@ -50,8 +51,15 @@ class Pve:
         self.token = opts.get("auth_method") == "token"
         self.login_lock = asyncio.Lock()
         self.last_error = None
+        self.settings = None            # wird von der App gesetzt (gemerkte Zertifikate)
+        self.cert_warning = None
+        self.fingerprints = {}          # host -> aktueller Fingerabdruck
+        pin = "".join(c for c in str(opts.get("ssl_fingerprint") or "") if c in "0123456789abcdefABCDEF")
+        self.pin = pin.lower() if len(pin) == 64 else None
         if opts.get("verify_ssl"):
             self.ssl = ssl.create_default_context()
+        elif self.pin:
+            self.ssl = aiohttp.Fingerprint(bytes.fromhex(self.pin))   # nur genau dieses Zertifikat
         else:
             self.ssl = False
 
@@ -82,6 +90,57 @@ class Pve:
         if self.session:
             await self.session.close()
 
+    # ------------------------------------------------------------ Zertifikat
+    @staticmethod
+    def fmt_fp(hexstr):
+        return ":".join(hexstr[i:i + 2] for i in range(0, len(hexstr), 2)).upper()
+
+    async def fingerprint(self, host):
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        _, w = await asyncio.wait_for(asyncio.open_connection(host, self.port, ssl=ctx), 8)
+        try:
+            der = w.get_extra_info("ssl_object").getpeercert(binary_form=True)
+        finally:
+            w.close()
+        return hashlib.sha256(der).hexdigest()
+
+    async def check_certs(self):
+        """Merkt sich beim ersten Kontakt den Zertifikat-Fingerabdruck jedes Hosts und warnt, wenn er sich
+        ändert (möglicher Angreifer im Netz – oder ein neues Zertifikat nach einem Proxmox-Update)."""
+        if self.opts.get("verify_ssl") or self.settings is None:
+            return
+        known = self.settings.data.setdefault("cert_fingerprints", {})
+        warn = []
+        for h in self.hosts:
+            try:
+                fp = await self.fingerprint(h)
+            except Exception as err:  # noqa: BLE001
+                log.debug("Zertifikat von %s nicht lesbar: %s", h, err)
+                continue
+            self.fingerprints[h] = fp
+            if self.pin:
+                continue
+            if h not in known:
+                known[h] = fp
+                self.settings.save()
+                log.info("Zertifikat von Proxmox %s gemerkt – Fingerabdruck (SHA-256): %s", h, self.fmt_fp(fp))
+            elif known[h] != fp:
+                warn.append(h)
+                log.warning("ACHTUNG: Das Zertifikat von Proxmox %s hat sich geändert! Gemerkt: %s – jetzt: %s",
+                            h, self.fmt_fp(known[h]), self.fmt_fp(fp))
+        self.cert_warning = warn or None
+
+    def accept_certs(self):
+        if self.settings is None:
+            return
+        with self.settings.lock:
+            self.settings.data.setdefault("cert_fingerprints", {}).update(self.fingerprints)
+            self.settings.save()
+        self.cert_warning = None
+        log.info("Neue Proxmox-Zertifikate bestätigt")
+
     # ------------------------------------------------------------ Anmeldung
     def _auth_headers(self, write=False):
         if self.token:
@@ -98,6 +157,9 @@ class Pve:
         async with self.login_lock:
             if not force and self.ticket and time.time() - self.ticket_time < TICKET_LIFETIME:
                 return
+            if self.cert_warning:
+                raise PveError("Das Zertifikat von Proxmox hat sich geändert – zur Sicherheit wird das Passwort "
+                               "nicht gesendet. Bitte in der App unter „Home Assistant“ prüfen und bestätigen.", 495)
             last = None
             for i in range(len(self.hosts)):
                 idx = (self.host_idx + i) % len(self.hosts)
@@ -133,6 +195,9 @@ class Pve:
         if not self.configured:
             raise PveError("Proxmox ist noch nicht eingerichtet – bitte in der App-Konfiguration "
                            "Host und Zugangsdaten eintragen.", 400)
+        if self.cert_warning:
+            raise PveError("Das Zertifikat von Proxmox hat sich geändert – Verbindung gesperrt, bis die Änderung "
+                           "in der App unter „Home Assistant“ bestätigt wurde.", 495)
         await self._login()
         write = method != "GET"
         last = None

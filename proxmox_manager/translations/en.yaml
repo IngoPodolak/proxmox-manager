@@ -23,6 +23,9 @@ configuration:
     name: API token secret
   verify_ssl:
     name: Verify certificate
+  ssl_fingerprint:
+    name: Certificate fingerprint (optional)
+    description: SHA-256 of the Proxmox certificate (shown in the log and in the app). If set, only this certificate is accepted.
   ha_vmid:
     name: Home Assistant VM ID
     description: 0 = detect automatically. This VM is specially protected.

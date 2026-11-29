@@ -37,6 +37,7 @@ options:
   token_id: ""
   token_secret: ""
   verify_ssl: false
+  ssl_fingerprint: ""
   ha_vmid: 0
   poll_seconds: 10
   publish_entities: true
@@ -53,6 +54,7 @@ schema:
   token_id: str?
   token_secret: password?
   verify_ssl: bool
+  ssl_fingerprint: str?
   ha_vmid: int(0,999999999)
   poll_seconds: int(5,300)
   publish_entities: bool

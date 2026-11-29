@@ -180,6 +180,10 @@ class State:
         if now - self._node_detail_time > 30:
             self._node_detail_time = now
             await self._node_details()
+        # Zertifikate stündlich prüfen
+        if now - getattr(self, "_cert_time", 0) > 3600:
+            self._cert_time = now
+            self._bg(self.pve.check_certs())
         # Updates stündlich
         if now - self._updates_time > 3600:
             self._updates_time = now

@@ -24,6 +24,9 @@ configuration:
   verify_ssl:
     name: Zertifikat prüfen
     description: Nur einschalten, wenn Proxmox ein gültiges Zertifikat hat (Standard ist selbst signiert).
+  ssl_fingerprint:
+    name: Zertifikat-Fingerabdruck (optional)
+    description: SHA-256 des Proxmox-Zertifikats (steht im Protokoll und unter „Home Assistant“ in der App). Wenn gesetzt, wird nur genau dieses Zertifikat akzeptiert.
   ha_vmid:
     name: ID der Home-Assistant-VM
     description: 0 = automatisch erkennen. Diese VM wird besonders geschützt.

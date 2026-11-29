@@ -21,7 +21,14 @@ function renderHA(full) {
         <ul class="small"><li>Neustart, Herunterfahren, Ausschalten, Snapshot-Rücksprung und Entfernen von Hardware nur mit <b>doppelter Bestätigung</b> (Hinweis + Name eintippen).</li>
         <li>Löschen und Umwandeln in eine Vorlage sind gesperrt.</li><li>Keine Schalter/Tasten als HA-Entität – nur Sensoren.</li></ul>`
       : `<p class="small muted">Die VM dieses Home Assistant wurde noch nicht erkannt. Die Erkennung läuft über MAC- bzw. IP-Adresse (Gast-Agent). Alternativ in der App-Konfiguration <span class="mono">ha_vmid</span> setzen.</p>`}</div></div>
+    <div class="card"><h2>Proxmox-Zertifikat</h2>
+      ${ov.cert_warning ? `<div class="banner bad" style="margin:0 0 10px">Das Zertifikat hat sich geändert. Vergleiche den Fingerabdruck unten mit dem in Proxmox (Knoten → System → Zertifikate → pve-ssl.pem → Details). Nur bestätigen, wenn er übereinstimmt.</div>` : ""}
+      ${Object.entries(ov.cert_fingerprints || {}).map(([h, f]) => `<div class="small"><b>${esc(h)}</b> · SHA-256</div><div class="mono small" style="margin-bottom:6px">${esc(f)}</div>`).join("") || '<p class="small muted">–</p>'}
+      <p class="small muted">${ov.cert_pinned ? "Fester Fingerabdruck aus der Konfiguration – nur dieses Zertifikat wird akzeptiert." : "Die App merkt sich das Zertifikat beim ersten Kontakt und warnt, wenn es sich ändert. Für maximale Sicherheit den Fingerabdruck in der Konfiguration unter „ssl_fingerprint“ fest eintragen."}</p>
+      ${ov.cert_warning ? `<button class="btn danger solid" id="cert-ok">Neues Zertifikat bestätigen</button>` : ""}</div>
     <div class="card"><h2>Gäste in Home Assistant</h2><div class="table-wrap"><table><tr><th>Gerät in HA</th><th>ID</th><th>Name</th><th>Typ</th><th>Entitäten-Präfix</th></tr>
       ${ov.guests.filter((g) => !g.template).map((g) => `<tr><td><input type="checkbox" data-v="${g.vmid}" ${hidden.has(g.vmid) ? "" : "checked"}></td><td>${g.vmid}</td><td>${esc(g.name)}${g.is_ha ? ' <span class="badge ha">HA</span>' : ""}</td><td>${g.type === "qemu" ? "VM" : "Container"}</td><td class="mono small">*.pvm_${g.vmid}_…</td></tr>`).join("")}</table></div></div>`;
+  const co = $("#cert-ok", el);
+  if (co) co.onclick = async () => { if (await confirmDlg("Zertifikat bestätigen", "Nur bestätigen, wenn der Fingerabdruck mit dem in Proxmox übereinstimmt.", "Bestätigen", true)) act(() => apiPost("settings/accept_cert"), "Zertifikat bestätigt"); };
   $$("[data-v]", el).forEach((c) => (c.onchange = () => act(() => apiPost("settings/entities", { vmid: Number(c.dataset.v), enabled: c.checked }), c.checked ? "Wird angelegt" : "Wird entfernt")));
 }

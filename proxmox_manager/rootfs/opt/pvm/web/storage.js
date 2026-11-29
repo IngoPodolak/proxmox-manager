@@ -92,6 +92,7 @@ async function isoAddDlg(node, storage) {
         const name = file.name.replace(/[^\w.+-]/g, "_");
         const xhr = new XMLHttpRequest();
         xhr.open("PUT", "upload?" + new URLSearchParams({ node: f.node.value, storage: f.storage.value, content: "iso", filename: name, size: file.size }));
+        xhr.setRequestHeader("X-PVM", "1");
         const prog = $("#iso-prog", f);
         xhr.upload.onprogress = (e) => { prog.innerHTML = `<div class="progress"><div style="width:${(100 * e.loaded / e.total).toFixed(1)}%"></div></div><div class="small muted">${fmtBytes(e.loaded)} / ${fmtBytes(e.total)}</div>`; };
         xhr.onload = () => {

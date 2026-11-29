@@ -36,10 +36,16 @@ function drawScripts() {
       <input type="text" id="scr-q" placeholder="Suchen: z. B. docker, pihole, jellyfin …" value="${esc(S.scrQ)}"></div>
     <div class="pills small">${S.scrTag ? `<button class="active" data-t="">✕ ${esc(S.scrTag)}</button>` : topTags.map(([t, c]) => `<button data-t="${esc(t)}">${esc(t)} <span class="muted">${c}</span></button>`).join("")}</div></div>
     ${list.length ? `<div class="grid small">${list.slice(0, 300).map((s) => `<div class="card script" data-p="${esc(s.path)}" style="margin:0">
-        <img src="${esc(iconUrl(s.slug))}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'${esc((s.name || "?")[0].toUpperCase())}'}))">
+        <img src="${esc(iconUrl(s.slug))}" alt="" loading="lazy" data-ph="${esc((s.name || "?")[0].toUpperCase())}">
         <div style="min-width:0"><div class="nm ellip">${esc(s.name)}</div><div class="small muted ellip">${esc(s.kind_label)}${s.cpu ? ` · ${s.cpu} CPU · ${fmtBytes(s.ram * 1048576)} · ${s.disk} GiB` : ""}</div></div></div>`).join("")}</div>
       ${list.length > 300 ? `<p class="small muted center">${list.length - 300} weitere – bitte Suche verfeinern</p>` : ""}`
       : `<div class="card empty">${S.scr.items.length ? "Keine Treffer" : st.running ? "Skriptliste wird geladen …" : "Keine Skripte"}</div>`}`;
+  $$("img[data-ph]", el).forEach((img) => img.addEventListener("error", () => {
+    const d = document.createElement("div");
+    d.className = "ph";
+    d.textContent = img.dataset.ph;
+    img.replaceWith(d);
+  }, { once: true }));
   const qi = $("#scr-q");
   if (focused) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
   qi.oninput = () => { S.scrQ = qi.value; drawScripts(); };
@@ -55,7 +61,7 @@ async function scriptDlg(s) {
   const raw = `https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/${s.path}`;
   const cmd = `bash -c "$(curl -fsSL ${raw})"`;
   const tokenAuth = S.ov?.auth === "token";
-  const r = await ask(`<div class="row"><img src="${esc(iconUrl(s.slug))}" alt="" style="width:48px;height:48px;border-radius:10px" onerror="this.remove()">
+  const r = await ask(`<div class="row"><img src="${esc(iconUrl(s.slug))}" alt="" style="width:48px;height:48px;border-radius:10px" class="dlg-ic">
       <div><h2 style="margin:0">${esc(s.name)}</h2><div class="small muted">${esc(s.kind_label)}${(s.tags || []).map((t) => ` <span class="badge tag">${esc(t)}</span>`).join("")}</div></div></div>
     <div class="stats" style="margin-top:12px">${s.cpu ? `<div class="stat"><span>CPU</span><b>${esc(s.cpu)}</b></div><div class="stat"><span>RAM</span><b>${fmtBytes(s.ram * 1048576)}</b></div><div class="stat"><span>Festplatte</span><b>${esc(s.disk)} GiB</b></div>` : ""}
       ${s.os ? `<div class="stat"><span>Basis</span><b>${esc(s.os)} ${esc(s.version || "")}</b></div>` : ""}${s.unprivileged ? `<div class="stat"><span>Container</span><b>${s.unprivileged === "1" ? "unprivilegiert" : "privilegiert"}</b></div>` : ""}</div>
@@ -63,7 +69,9 @@ async function scriptDlg(s) {
     <div class="field"><span>Befehl</span><div class="mono" style="background:var(--bg);padding:8px;border-radius:8px">${esc(cmd)}</div></div>
     ${nodes.length > 1 ? `<label class="field"><span>Ausführen auf Knoten</span><select name="node">${nodes.map((n) => `<option>${esc(n.name)}</option>`).join("")}</select></label>` : `<input type="hidden" name="node" value="${esc(nodes[0]?.name || "")}">`}
     ${tokenAuth ? `<div class="banner warn">Zum Ausführen braucht die App die Anmeldung mit Benutzer und Passwort (root@pam) – mit API-Token erlaubt Proxmox keine Shell.</div>` : `<p class="small muted">Es öffnet sich ein Terminal zum Server, der Befehl wird automatisch eingegeben. Meist fragt das Skript zuerst „Default Settings“ oder „Advanced Settings“ – mit den Pfeiltasten wählen, Enter bestätigen.</p>`}
-    <div class="actions"><button class="btn" value="cancel" formnovalidate>Schließen</button><button class="btn" value="copy">${icon("copy")} Befehl kopieren</button><button class="btn primary" value="run" ${tokenAuth || !nodes.length ? "disabled" : ""}>${icon("term")} In Shell ausführen</button></div>`, { wide: true });
+    <div class="actions"><button class="btn" value="cancel" formnovalidate>Schließen</button><button class="btn" value="copy">${icon("copy")} Befehl kopieren</button><button class="btn primary" value="run" ${tokenAuth || !nodes.length ? "disabled" : ""}>${icon("term")} In Shell ausführen</button></div>`, {
+    wide: true, onOpen: (f) => { const i = $(".dlg-ic", f); if (i) i.addEventListener("error", () => i.remove(), { once: true }); },
+  });
   if (!r) return;
   if (r._btn === "copy") { navigator.clipboard?.writeText(cmd).then(() => toast("Befehl kopiert"), () => toast(cmd, 9000)); return; }
   if (r._btn === "run") openConsole({ node: r.node, kind: "term", script: s.path, title: s.name });

@@ -38,7 +38,7 @@
     if (withScript && q.get("command")) body.command = q.get("command");
     let sess;
     try {
-      const r = await fetch("api/console", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch("api/console", { method: "POST", headers: { "Content-Type": "application/json", "X-PVM": "1" }, body: JSON.stringify(body) });
       sess = await r.json();
       if (!r.ok) throw new Error(sess.error || r.statusText);
     } catch (e) { status(e.message, "bad"); term.write("\r\n\x1b[31m" + e.message + "\x1b[0m\r\n"); return; }
