@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.2
+- Proxmox-Passwort per Knopf in die `secrets.yaml` verschieben (Eintrag `pvm_proxmox_password`)
+
 ## 0.5.1
 - Protokoll: SSH-Verbindungsmeldungen ausgeblendet
 

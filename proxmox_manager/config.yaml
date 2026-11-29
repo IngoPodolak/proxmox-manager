@@ -1,6 +1,6 @@
 name: Proxmox Manager
 stage: experimental
-version: "0.5.1"
+version: "0.5.2"
 slug: proxmox_manager
 description: >-
   (Beta) Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,

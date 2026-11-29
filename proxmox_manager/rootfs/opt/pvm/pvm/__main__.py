@@ -24,7 +24,7 @@ from . import ssh
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -73,6 +73,17 @@ class App:
         finally:
             self._after_busy = False
 
+    def raw_opts_secret(self):
+        """Steht das Passwort in der Konfiguration als !secret (oder gar nicht)?"""
+        try:
+            with open(config.OPTIONS_FILE, encoding="utf-8") as fh:
+                raw = json.load(fh)
+        except Exception:  # noqa: BLE001
+            return True
+        from . import secrets  # noqa: PLC0415
+        vals = [raw.get("password"), raw.get("token_secret")]
+        return all(not v or secrets.is_ref(v) for v in vals)
+
     def idle_recent(self, vmid):
         import time  # noqa: PLC0415
         return time.time() - self.idle.recent.get(int(vmid), 0) < 900
@@ -107,7 +118,8 @@ class App:
                         cert_pinned=bool(self.pve.pin), ct_updates=self.hostinfo.ct_updates,
                         last_backup={k: v["ctime"] for k, v in self.backups.last.items()},
                         idle={k: v for k, v in (self.settings.data.get("idle") or {}).items() if v.get("enabled")},
-                        language=self.opts.get("language", "auto"))
+                        language=self.opts.get("language", "auto"),
+                        password_plain=not self.raw_opts_secret())
             return snap
         routes = {
             "guest": a.detail, "guest/rrd": a.rrd, "guest/backups": a.backups,
@@ -170,6 +182,17 @@ class App:
         if path == "hardware/forget_hostkey":
             ssh.forget(self.hostinfo.node_host(body["node"]))
             return {"ok": True}
+        if path == "settings/store_proxmox_secret":
+            # Proxmox-Passwort/Token in die secrets.yaml schreiben; danach in der Konfiguration
+            # "!secret pvm_proxmox_password" bzw. "!secret pvm_proxmox_token" eintragen
+            from . import secrets  # noqa: PLC0415
+            out = {}
+            if self.opts.get("password"):
+                out["password"] = secrets.set_secret("pvm_proxmox_password", self.opts["password"])
+            if self.opts.get("token_secret"):
+                out["token_secret"] = secrets.set_secret("pvm_proxmox_token", self.opts["token_secret"])
+            log.info("Proxmox-Zugangsdaten in die secrets.yaml geschrieben: %s", ", ".join(out.values()) or "–")
+            return {"ok": True, "refs": out}
         if path == "notifications/test":
             await self.notifier.send("test", "Testmeldung", "Benachrichtigungen vom Proxmox Manager funktionieren.")
             return {"ok": True}

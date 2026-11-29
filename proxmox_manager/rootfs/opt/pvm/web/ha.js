@@ -27,6 +27,10 @@ function renderHA(full) {
       (z. B. <span class="mono">notify_service: notify.mobile_app_…</span> für das Handy). Jede Meldung löst außerdem das HA-Ereignis
       <span class="mono">proxmox_manager</span> aus – nutzbar als Auslöser in eigenen Automationen.</p>
       <div id="nt-list" class="small"><span class="spinner"></span></div></div>
+    ${ov.password_plain ? `<div class="card"><h2>Proxmox-Passwort</h2>
+      <p class="small">Das Proxmox-Passwort steht im Klartext in der App-Konfiguration. Mit einem Klick wird es in die <span class="mono">secrets.yaml</span> geschrieben
+      (Eintrag <span class="mono">pvm_proxmox_password</span>). Danach in der Konfiguration bei „Passwort“ <span class="mono">!secret pvm_proxmox_password</span> eintragen.</p>
+      <button class="btn primary" id="pw-secret">In secrets.yaml verschieben</button></div>` : ""}
     <div class="card"><h2>Proxmox-Zertifikat</h2>
       ${ov.cert_warning ? `<div class="banner bad" style="margin:0 0 10px">Das Zertifikat hat sich geändert. Vergleiche den Fingerabdruck unten mit dem in Proxmox (Knoten → System → Zertifikate → pve-ssl.pem → Details). Nur bestätigen, wenn er übereinstimmt.</div>` : ""}
       ${Object.entries(ov.cert_fingerprints || {}).map(([h, f]) => `<div class="small"><b>${esc(h)}</b> · SHA-256</div><div class="mono small" style="margin-bottom:6px">${esc(f)}</div>`).join("") || '<p class="small muted">–</p>'}
@@ -39,6 +43,8 @@ function renderHA(full) {
     const l = $("#nt-list");
     if (l) l.innerHTML = d.history.length ? `<div class="table-wrap"><table>${d.history.slice(0, 20).map((x) => `<tr><td class="small">${fmtTime(x.time)}</td><td><b>${esc(x.title)}</b><div class="muted">${esc(x.message)}</div></td></tr>`).join("")}</table></div>` : '<span class="muted">Noch keine Meldungen seit dem Start.</span>';
   }).catch(() => {});
+  const ps = $("#pw-secret", el);
+  if (ps) ps.onclick = () => act(() => apiPost("settings/store_proxmox_secret"), "In secrets.yaml geschrieben – jetzt in der Konfiguration „!secret pvm_proxmox_password“ eintragen");
   const co = $("#cert-ok", el);
   if (co) co.onclick = async () => { if (await confirmDlg("Zertifikat bestätigen", "Nur bestätigen, wenn der Fingerabdruck mit dem in Proxmox übereinstimmt.", "Bestätigen", true)) act(() => apiPost("settings/accept_cert"), "Zertifikat bestätigt"); };
   $$("[data-v]", el).forEach((c) => (c.onchange = () => act(() => apiPost("settings/entities", { vmid: Number(c.dataset.v), enabled: c.checked }), c.checked ? "Wird angelegt" : "Wird entfernt")));
