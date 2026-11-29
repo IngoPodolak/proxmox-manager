@@ -1,4 +1,9 @@
-# Proxmox Manager
+# Proxmox Manager (Beta)
+
+*English: see [below](#english).*
+
+> Privates Projekt, ohne Support-Versprechen. Fehler und Wünsche gern als
+> [Issue auf GitHub](https://github.com/IngoPodolak/proxmox-manager/issues).
 
 ## Einrichtung
 
@@ -145,3 +150,64 @@ Herunterfahren externer Rechner ist (noch) nicht eingebaut.
 ## Noch nicht enthalten
 
 - Firewall-, Benutzer- und Speicherverwaltung von Proxmox selbst (dafür weiter die Proxmox-Oberfläche)
+
+## Sicherheit
+
+Die App verwaltet Proxmox mit vollen Rechten. Bitte diese Punkte kennen:
+
+- **Root-Zugang:** Mit `root@pam` kann die App alles, was die Proxmox-Oberfläche kann – inklusive Host-Shell.
+  Die Oberfläche ist nur für **HA-Administratoren** sichtbar und nur über Home Assistant (Ingress) erreichbar;
+  direkte Zugriffe auf den Port werden abgelehnt.
+- **Zugangsdaten:** Proxmox-Passwort per `!secret` in der Konfiguration, RDP/VNC/SSH-Passwörter landen
+  automatisch in der `secrets.yaml`. Achtung: Beides steckt in HA-Backups.
+- **Zertifikat:** Proxmox nutzt ein selbst signiertes Zertifikat. Die App merkt sich beim ersten Kontakt dessen
+  Fingerabdruck (SHA-256) und **sperrt die Verbindung**, wenn er sich ändert – bis du die Änderung unter
+  „Home Assistant“ in der App bestätigst. Noch sicherer: den Fingerabdruck in der Konfiguration unter
+  `ssl_fingerprint` fest eintragen (steht im Protokoll und in der App).
+- **Fremde Webseiten** können keine Befehle an die App schicken (Schutz gegen CSRF).
+- **Host-Netzwerk:** nötig für Wake-on-LAN und den direkten Zugriff auf Geräte im Heimnetz.
+- **Community Scripts** stammen von Dritten und laufen als root auf dem Proxmox-Host – vorher ansehen.
+
+---
+
+## English
+
+### Setup
+
+1. In **Configuration** enter the **Proxmox host** (IP address), **auth_method** `password`, **username**
+   `root@pam` and the **password** – ideally as `"!secret proxmox_password"` (with quotes) and the value in
+   `secrets.yaml`.
+2. Start the app and enable **Show in sidebar**.
+
+Password login (`root@pam`) is required for the host shell and Community Scripts; API tokens work for
+everything else. Two-factor authentication is not supported.
+
+### Protection of the Home Assistant VM
+
+The app detects the VM Home Assistant runs in (MAC or IP address; the QEMU guest agent should be enabled).
+Reboot, shutdown, stop, reset, snapshot rollback, restore and removing hardware require a **double
+confirmation**; delete is blocked; in Home Assistant this VM only gets sensors, no switches or buttons.
+
+### Home Assistant entities
+
+Requires the Mosquitto broker app and the MQTT integration. Devices are created for the app, every node
+(CPU, RAM, uptime, load, updates, storage), every VM/container (running, status, CPU, RAM, network, disk
+I/O, uptime, IP, plus switch and buttons) and every external server (online, Wake-on-LAN button).
+Entity IDs start with `pvm_<id>_…`, e.g. `button.pvm_101_neustart` (reboot).
+
+### Remote access (RDP, VNC, SSH)
+
+Direct access to the guest OS in the browser via Apache Guacamole. Open ports are detected every minute
+and shown as buttons on the overview tiles. Per-VM settings (address, ports, user, password, keyboard
+layout) under **VM → Fernzugang**. Passwords are stored in `secrets.yaml` (`pvm_…` entries).
+
+### External servers
+
+Overview → **Externe Server → Server hinzufügen**: PCs, NAS or other servers outside Proxmox with online
+status, Wake-on-LAN (MAC address needed) and RDP/VNC/SSH.
+
+### Security
+
+See the German section „Sicherheit“ above: admin-only, ingress-only, credentials in `secrets.yaml`,
+certificate fingerprint pinning (`ssl_fingerprint`) and change detection, CSRF protection, host network
+for Wake-on-LAN. Community Scripts are third-party code running as root on the Proxmox host.

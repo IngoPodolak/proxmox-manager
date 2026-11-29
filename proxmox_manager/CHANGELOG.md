@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.0 (Beta)
+- Sicherheit: Schutz gegen Befehle fremder Webseiten (CSRF), Prüfung von Knoten-/Speichernamen,
+  Zertifikat-Fingerabdruck wird gemerkt und bei Änderung gesperrt, optional fest vorgebbar (`ssl_fingerprint`)
+- Community Scripts: Symbole ohne eingebettetes Skript (Schutz vor eingeschleustem Code)
+- Doku zweisprachig (Deutsch/English), App als Beta gekennzeichnet
+- Images werden auf GitHub automatisch gebaut (Vorbereitung für schnellere Updates)
+
 ## 0.3.6
 - „Medium wechseln“/CD-Laufwerk: Knopf „ISO hinzufügen“ direkt im Dialog (Upload oder Internetadresse)
 
