@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.3.6
+- „Medium wechseln“/CD-Laufwerk: Knopf „ISO hinzufügen“ direkt im Dialog (Upload oder Internetadresse)
+
 ## 0.3.5
 - Ein-/Ausschalten: Die App wartet auf das Ergebnis; schlägt Herunterfahren/Neustart fehl (z. B. Gast reagiert
   nicht), erscheint eine Meldung mit „Ausschalten erzwingen“ bzw. „Zurücksetzen“

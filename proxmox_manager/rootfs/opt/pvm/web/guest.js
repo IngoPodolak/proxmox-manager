@@ -327,7 +327,7 @@ function freeKey(cfg, prefix, max) {
 async function isoSelect(node, sel, name = "iso", none = "kein Medium") {
   const list = await apiGet("node/isos", { node }).catch(() => []);
   return `<select name="${name}" style="width:100%"><option value="none">${esc(none)}</option>${list.map((i) => `<option value="${esc(i.volid)}" ${i.volid === sel ? "selected" : ""}>${esc(i.volid)} · ${fmtBytes(i.size)}</option>`).join("")}</select>
-    <small>ISO fehlt? Unter „Speicher“ hochladen oder per Internetadresse laden.</small>`;
+    <small>ISO fehlt? <button type="button" class="btn" data-isoadd style="margin-top:4px">${icon("plus")} ISO hinzufügen (Upload oder Internetadresse)</button></small>`;
 }
 
 async function hwAction(g, a, key) {
@@ -392,7 +392,10 @@ async function hwAction(g, a, key) {
     const sel = await isoSelect(g.node, k ? p._vol : "");
     const r = await ask(`<h2>${k ? "Medium wechseln" : "CD/DVD-Laufwerk hinzufügen"}</h2>
       ${k ? "" : `<label class="field"><span>Anschluss</span><select name="bus"><option value="ide">IDE (empfohlen)</option><option value="sata">SATA</option><option value="scsi">SCSI</option></select></label>`}
-      <label class="field"><span>ISO-Datei</span>${sel}</label>${btns("Übernehmen")}`, { wide: true });
+      <label class="field"><span>ISO-Datei</span>${sel}</label>${btns("Übernehmen")}`, {
+      wide: true,
+      onOpen: (f) => { const b = $("[data-isoadd]", f); if (b) b.onclick = async () => { $("#dlg").close(); await isoAddDlg(g.node); }; },
+    });
     if (!r) return;
     const target = k || freeKey(cfg, r.bus, r.bus === "ide" ? 4 : r.bus === "sata" ? 6 : 31);
     if (!target) return toast("Kein freier Anschluss");
