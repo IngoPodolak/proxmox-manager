@@ -19,7 +19,7 @@ from .external import External
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -257,6 +257,11 @@ async def main_async():
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
     log.info("Proxmox Manager %s – Weboberfläche auf Port %s bereit", VERSION, port)
+    try:
+        with open("/tmp/pvm_ready", "w", encoding="utf-8") as fh:   # für die Docker-Statusprüfung
+            fh.write(str(port))
+    except OSError:
+        pass
     stop = asyncio.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         try:
@@ -265,6 +270,10 @@ async def main_async():
             pass
     await stop.wait()
     log.info("Beende …")
+    try:
+        os.remove("/tmp/pvm_ready")
+    except OSError:
+        pass
     poller.cancel()
     ext_loop.cancel()
     app.mqtt.shutdown()

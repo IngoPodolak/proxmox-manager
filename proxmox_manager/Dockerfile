@@ -28,9 +28,9 @@ RUN mkdir -p /tmp/x /opt/pvm/web/vendor/xterm \
     && rm -rf /tmp/x \
     && chmod 755 /run.sh
 
-# Die Statusprüfung des guacd-Images läuft nur alle 5 Minuten und hält HA so lange auf „startet“ –
-# die App braucht keine eigene Docker-Statusprüfung.
-HEALTHCHECK NONE
+# Eigene, schnelle Statusprüfung (die des guacd-Images läuft nur alle 5 Minuten und hält HA so lange
+# auf „startet“). Die App legt /tmp/pvm_ready an, sobald die Weboberfläche bereit ist.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 CMD test -f /tmp/pvm_ready || exit 1
 
 WORKDIR /opt/pvm
 ENTRYPOINT []

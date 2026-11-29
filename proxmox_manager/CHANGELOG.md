@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.3.3
+- Behoben: App blieb in HA auf „startet“ – eigene Statusprüfung meldet „bereit“, sobald die Oberfläche läuft
+
 ## 0.3.2
 - Behoben: App hing bis zu 5 Minuten auf „startet“ (Statusprüfung des guacd-Basis-Images abgeschaltet)
 - guacd nutzt jetzt Port 48222, damit ein vorhandenes Guacamole-Add-on (Port 4822) nicht stört

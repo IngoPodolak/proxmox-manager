@@ -8,5 +8,6 @@ if [ -x "$GUACD" ]; then
 else
   echo "WARNUNG: guacd nicht gefunden – RDP/VNC/SSH ist nicht verfügbar"
 fi
+rm -f /tmp/pvm_ready
 cd /opt/pvm || exit 1
 exec python3 -m pvm
