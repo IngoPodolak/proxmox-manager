@@ -24,7 +24,7 @@ from . import ssh
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -37,6 +37,7 @@ class App:
         logging.basicConfig(level=getattr(logging, str(self.opts["log_level"]).upper(), logging.INFO),
                             format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
         logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
+        logging.getLogger("paramiko").setLevel(logging.WARNING)
         self.version = VERSION
         self.settings = config.Settings()
         self.pve = Pve(self.opts)

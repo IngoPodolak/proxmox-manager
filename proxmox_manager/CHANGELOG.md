@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.1
+- Protokoll: SSH-Verbindungsmeldungen ausgeblendet
+
 ## 0.5.0 (Beta)
 - **Englische Oberfläche** (Option `language`: auto/de/en)
 - **Benachrichtigungen**: VM/Container unerwartet beendet, Backup fehlgeschlagen, Speicher fast voll, neue Updates,
