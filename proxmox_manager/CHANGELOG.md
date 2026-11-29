@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.3
+- Fertige Images von ghcr.io: Installation und Updates dauern nur noch Sekunden statt Minuten
+
 ## 0.5.2
 - Proxmox-Passwort per Knopf in die `secrets.yaml` verschieben (Eintrag `pvm_proxmox_password`)
 

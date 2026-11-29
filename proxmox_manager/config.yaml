@@ -1,7 +1,8 @@
 name: Proxmox Manager
 stage: experimental
-version: "0.5.2"
+version: "0.5.3"
 slug: proxmox_manager
+image: "ghcr.io/ingopodolak/{arch}-proxmox-manager"
 description: >-
   (Beta) Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
   Hardware ändern, Konsole/Shell, RDP/VNC/SSH im Browser, externe Server,
