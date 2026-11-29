@@ -19,7 +19,7 @@ from .pve import PveError
 
 log = logging.getLogger("pvm")
 
-GUACD = ("127.0.0.1", 4822)
+GUACD = ("127.0.0.1", 48222)   # eigener Port, damit ein evtl. vorhandenes Guacamole-Add-on nicht stört
 SESSION_TTL = 120
 DEFAULT_PORT = {"rdp": 3389, "vnc": 5900, "ssh": 22}
 PROTOS = ("rdp", "vnc", "ssh")
