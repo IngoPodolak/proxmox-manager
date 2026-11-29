@@ -1,5 +1,5 @@
 name: Proxmox Manager
-version: "0.3.0"
+version: "0.3.1"
 slug: proxmox_manager
 description: >-
   Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
@@ -12,7 +12,8 @@ arch:
 startup: application
 boot: auto
 ingress: true
-ingress_port: 8097
+# 0 = Home Assistant vergibt einen freien Port (wichtig im Host-Netzwerk)
+ingress_port: 0
 # Wake-on-LAN (Broadcast) und direkter Zugriff auf Geräte im Heimnetz
 host_network: true
 ingress_stream: true

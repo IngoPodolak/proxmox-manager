@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.1
+- Behoben: Start schlug fehl, wenn Port 8097 auf dem Host schon belegt war – der Port wird jetzt
+  von Home Assistant frei vergeben
+
 ## 0.3.0
 - Zugangsdaten für RDP/VNC/SSH liegen jetzt in der `secrets.yaml` von Home Assistant (Einträge `pvm_…`),
   vorhandene werden automatisch dorthin verschoben; eigene Verweise `!secret name` möglich

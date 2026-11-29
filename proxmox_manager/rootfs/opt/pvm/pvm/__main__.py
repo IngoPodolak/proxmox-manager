@@ -19,7 +19,7 @@ from .external import External
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -216,6 +216,25 @@ def build_web(app):
     return w
 
 
+def ingress_port():
+    """Port für die Weboberfläche: vom Supervisor zugewiesen (ingress_port: 0), sonst 8097."""
+    if os.environ.get("PVM_PORT"):
+        return int(os.environ["PVM_PORT"])
+    import urllib.request  # noqa: PLC0415
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if token:
+        try:
+            req = urllib.request.Request("http://supervisor/addons/self/info",
+                                         headers={"Authorization": f"Bearer {token}"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                p = (json.loads(resp.read()).get("data") or {}).get("ingress_port")
+                if p:
+                    return int(p)
+        except Exception as err:  # noqa: BLE001
+            log.warning("Ingress-Port nicht ermittelbar: %s", err)
+    return 8097
+
+
 async def main_async():
     app = App()
     loop = asyncio.get_running_loop()
@@ -234,7 +253,7 @@ async def main_async():
     app.bg(app.scripts.ensure())
     runner = web.AppRunner(build_web(app), access_log=None)
     await runner.setup()
-    port = int(os.environ.get("PVM_PORT", "8097"))
+    port = ingress_port()
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
     log.info("Proxmox Manager %s – Weboberfläche auf Port %s bereit", VERSION, port)
