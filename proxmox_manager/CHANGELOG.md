@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.5
+- Ein-/Ausschalten: Die App wartet auf das Ergebnis; schlägt Herunterfahren/Neustart fehl (z. B. Gast reagiert
+  nicht), erscheint eine Meldung mit „Ausschalten erzwingen“ bzw. „Zurücksetzen“
+
 ## 0.3.4
 - Bestätigung der HA-VM: Groß-/Kleinschreibung beim Namen egal, Hinweis zeigt den erwarteten Namen
 - Aktionen und abgelehnte Aktionen stehen jetzt im Protokoll der App

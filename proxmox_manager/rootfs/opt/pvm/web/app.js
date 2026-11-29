@@ -154,8 +154,29 @@ async function power(g, action) {
   }
   S.busy[g.key] = action;
   render();
-  await act(() => apiPost("power", { type: g.type, vmid: g.vmid, action, ...extra }), `${POWER_LABEL[action]}: ${g.name}`);
-  setTimeout(() => { delete S.busy[g.key]; render(); }, 4000);
+  const res = await act(() => apiPost("power", { type: g.type, vmid: g.vmid, action, ...extra }), `${POWER_LABEL[action]}: ${g.name} …`);
+  if (!res || !res.upid) { setTimeout(() => { delete S.busy[g.key]; render(); }, 3000); return; }
+  // Ergebnis abwarten (Herunterfahren kann einige Minuten dauern)
+  const end = Date.now() + 6 * 60 * 1000;
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 3000));
+    let t;
+    try { t = await apiGet("task", { upid: res.upid, node: res.node }); } catch (e) { break; }
+    if (t.status.status === "running") continue;
+    delete S.busy[g.key];
+    render();
+    const ex = t.status.exitstatus || "";
+    if (ex === "OK" || ex.startsWith("WARNINGS")) { toast(`${POWER_LABEL[action]}: ${g.name} – erledigt`); return; }
+    const canForce = (action === "shutdown" || action === "reboot") && !g.is_ha;
+    const r = await ask(`<h2>${esc(POWER_LABEL[action])} fehlgeschlagen</h2>
+      <p><b>${esc(g.name)}</b>: <span class="mono">${esc(ex)}</span></p>
+      ${/timeout/i.test(ex) ? `<p class="small muted">Das Gastsystem hat nicht reagiert. Abhilfe: im Gast den QEMU-Gast-Agent installieren (Windows: VirtIO-Gasttools) und unter Optionen aktivieren.</p>` : ""}
+      <div class="actions"><button class="btn" value="cancel" formnovalidate>Schließen</button>${canForce ? `<button class="btn danger solid" value="ok">${action === "reboot" ? "Zurücksetzen (Reset)" : "Ausschalten erzwingen"}</button>` : ""}</div>`);
+    if (r) power({ ...g, status: "running" }, action === "reboot" && g.type === "qemu" ? "reset" : "stop");
+    return;
+  }
+  delete S.busy[g.key];
+  render();
 }
 
 // Konsole/Terminal in neuem Fenster
