@@ -27,10 +27,23 @@ DEFAULT_OPTIONS = {
     "poll_seconds": 10,
     "publish_entities": True,
     "entity_actions": True,
+    "language": "auto",
+    "ssh_port": 22,
+    "notify_service": "",
+    "notify_persistent": True,
+    "notify_crash": True,
+    "notify_backup": True,
+    "notify_storage": True,
+    "notify_updates": True,
+    "notify_hardware": True,
+    "notify_idle": True,
+    "temp_cpu_max": 85,
+    "temp_disk_max": 55,
     "log_level": "info",
 }
 
 log = logging.getLogger("pvm")
+ADDON_INFO = {}          # Infos des Supervisors über diese App (Ingress-Adresse usw.)
 
 
 def load_options():

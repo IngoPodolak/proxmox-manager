@@ -44,15 +44,15 @@ function fmtBytes(b, dec) {
   const u = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]; let i = 0; let v = Number(b);
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
   const d = dec ?? (v >= 100 || i === 0 ? 0 : 1);
-  return v.toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: 0 }) + " " + u[i];
+  return v.toLocaleString(window.PVM_LOCALE || "de-DE", { maximumFractionDigits: d, minimumFractionDigits: 0 }) + " " + u[i];
 }
 const fmtRate = (b) => fmtBytes(b) + "/s";
-const fmtPct = (v) => (v == null ? "–" : (Math.round(v * 10) / 10).toLocaleString("de-DE") + " %");
-const fmtTime = (t) => (t ? new Date(t * 1000).toLocaleString("de-DE") : "–");
+const fmtPct = (v) => (v == null ? "–" : (Math.round(v * 10) / 10).toLocaleString(window.PVM_LOCALE || "de-DE") + " %");
+const fmtTime = (t) => (t ? new Date(t * 1000).toLocaleString(window.PVM_LOCALE || "de-DE") : "–");
 function fmtUptime(s) {
   if (!s) return "–";
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-  if (d) return `${d} T ${h} h`;
+  if (d) return `${d} ${window.PVM_LANG === "en" ? "d" : "T"} ${h} h`;
   if (h) return `${h} h ${m} min`;
   return `${m} min`;
 }
@@ -227,6 +227,15 @@ async function refresh() {
   try {
     S.ov = await apiGet("overview");
     S.loadError = null;
+    // Sprache aus der App-Konfiguration übernehmen
+    try {
+      const want = S.ov.language || "auto";
+      if ((localStorage.getItem("pvm_lang") || "auto") !== want) {
+        localStorage.setItem("pvm_lang", want);
+        const eff = want === "auto" ? ((navigator.language || "de").toLowerCase().startsWith("de") ? "de" : "en") : want;
+        if (eff !== window.PVM_LANG) location.reload();
+      }
+    } catch (e) { /* kein Speicher */ }
   } catch (e) {
     S.loadError = e.message;
   }
@@ -244,6 +253,8 @@ function render(full = false) {
   else if (S.tab === "storage") renderStorage(full);
   else if (S.tab === "tasks") renderTasks(full);
   else if (S.tab === "ha") renderHA(full);
+  else if (S.tab === "backups") renderBackupsTab(full);
+  else if (S.tab === "maint") renderMaintenance(full);
 }
 function renderBanner() {
   const b = $("#banner");
@@ -272,7 +283,9 @@ function guestTile(g) {
       <div class="quick">${g.template ? "" : run
         ? `${remoteBtns(g, "btn ghost")}<button class="btn icon ghost" title="Proxmox-Konsole" data-q="console">${icon("term")}</button><button class="btn icon ghost" title="Neustarten" data-q="reboot">${icon("restart")}</button><button class="btn icon ghost" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
         : `<button class="btn icon ghost" title="Starten" data-q="start">${icon("play")}</button>`}</div></div>
-    ${g.tags?.length ? `<div class="tags">${g.tags.map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}</div>` : ""}
+    ${g.tags?.length || S.ov.ct_updates?.[g.vmid] > 0 || S.ov.idle?.[g.vmid] ? `<div class="tags">${(g.tags || []).map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}
+      ${S.ov.ct_updates?.[g.vmid] > 0 ? `<span class="badge warn" title="Paket-Updates im Container">${S.ov.ct_updates[g.vmid]} Updates</span>` : ""}
+      ${S.ov.idle?.[g.vmid] ? `<span class="badge info" title="Wird bei Leerlauf automatisch ausgeschaltet">Auto-Aus ${S.ov.idle[g.vmid].hours} h</span>` : ""}</div>` : ""}
   </div>`;
 }
 
@@ -287,7 +300,7 @@ function nodeCard(n) {
       <div class="row">${n.updates ? `<button class="btn" data-n="updates" data-node="${esc(n.name)}"><span class="badge warn">${n.updates}</span> Updates</button>` : ""}
         <button class="btn" data-n="shell" data-node="${esc(n.name)}" ${on ? "" : "disabled"}>${icon("term")} Shell</button>
         <button class="btn icon" data-n="more" data-node="${esc(n.name)}" title="Mehr">${icon("more")}</button></div></div>
-    ${on ? `<div class="meters3">${meter("CPU", n.cpu, 1, fmtPct(n.cpu * 100) + (n.loadavg ? ` · Last ${n.loadavg[0].toLocaleString("de-DE")}` : ""))}
+    ${on ? `<div class="meters3">${meter("CPU", n.cpu, 1, fmtPct(n.cpu * 100) + (n.loadavg ? ` · Last ${n.loadavg[0].toLocaleString(window.PVM_LOCALE || "de-DE")}` : ""))}
       ${meter("RAM", n.mem, n.maxmem, fmtBytes(n.mem) + " / " + fmtBytes(n.maxmem))}
       ${meter("Systemplatte", rootfs.used ?? n.disk, rootfs.total ?? n.maxdisk, fmtBytes(rootfs.used ?? n.disk) + " / " + fmtBytes(rootfs.total ?? n.maxdisk))}</div>
       ${stor.length ? `<div class="grid small" style="margin-top:4px">${stor.map((s) => meter(`Speicher ${s.storage}`, s.disk, s.maxdisk, fmtBytes(s.disk) + " / " + fmtBytes(s.maxdisk))).join("")}</div>` : ""}` : ""}
@@ -353,6 +366,10 @@ function renderOverview() {
     const b = ev.target.closest("[data-r],[data-x]");
     if (b?.dataset.r) return openRemote(e.key, b.dataset.r, e.name);
     if (b?.dataset.x === "wake") return act(() => apiPost("external/wake", { id: e.id }), `Wake-on-LAN an ${e.name} gesendet`);
+    if (b?.dataset.x === "shutdown") {
+      return confirmDlg("Herunterfahren", `„${esc(e.name)}“ per SSH herunterfahren?`, "Herunterfahren", true)
+        .then((ok) => ok && act(() => apiPost("external/shutdown", { id: e.id }), `${e.name} wird heruntergefahren`));
+    }
     extDialog(e);
   }));
 }
@@ -366,7 +383,7 @@ function extTile(e) {
       <div class="grow"><div class="name">${esc(e.name)}</div>
         <div class="sub"><span class="dot ${on == null ? "unknown" : on ? "running" : "stopped"}"></span>${on == null ? "prüfe …" : on ? "online" : "offline"} · ${esc(kl)} <span class="badge ext">extern</span></div></div></div>
     <div class="row spread"><div class="small muted ellip">${esc(e.host)}${e.since && on ? " · seit " + fmtUptime(Date.now() / 1000 - e.since) : ""}</div>
-      <div class="quick">${on ? remoteBtns(e, "btn ghost") : ""}${e.mac && !on ? `<button class="btn ghost" data-x="wake" title="Per Wake-on-LAN einschalten">${icon("power")} Wecken</button>` : ""}</div></div>
+      <div class="quick">${on ? remoteBtns(e, "btn ghost") : ""}${on && e.ssh_username && (e.has_ssh_password || e.has_ssh_key) ? `<button class="btn icon ghost" data-x="shutdown" title="Herunterfahren (SSH)">${icon("power")}</button>` : ""}${e.mac && !on ? `<button class="btn ghost" data-x="wake" title="Per Wake-on-LAN einschalten">${icon("power")} Wecken</button>` : ""}</div></div>
     ${e.notes ? `<div class="small muted ellip">${esc(e.notes)}</div>` : ""}
   </div>`;
 }
@@ -384,7 +401,10 @@ async function extDialog(e) {
     ${remoteFields(e)}
     <details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">Erweitert</summary><div class="fgrid">
       <label class="field"><span>Port für Online-Prüfung (optional)</span><input type="number" name="check_port" value="${esc(e.check_port || "")}" placeholder="automatisch"></label>
-      <label class="field"><span>Broadcast-Adresse für WOL</span><input type="text" name="broadcast" value="${esc(e.broadcast || "")}" placeholder="255.255.255.255"></label></div>
+      <label class="field"><span>Broadcast-Adresse für WOL</span><input type="text" name="broadcast" value="${esc(e.broadcast || "")}" placeholder="255.255.255.255"></label>
+      <label class="field"><span>Betriebssystem (für Herunterfahren)</span><select name="os">${[["", "Linux / macOS / NAS"], ["windows", "Windows (OpenSSH-Server nötig)"]].map(([k, l]) => `<option value="${k}" ${k === (e.os || "") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field"><span>Eigener Befehl zum Herunterfahren</span><input type="text" name="shutdown_cmd" value="${esc(e.shutdown_cmd || "")}" placeholder="automatisch"></label></div>
+      <p class="small muted">Herunterfahren läuft per SSH (Zugang oben bei „SSH“). Linux: Benutzer braucht sudo ohne Passwort für shutdown – oder root. Windows: „OpenSSH-Server“ unter Optionale Features installieren.</p>
       <label class="field"><span>Notiz</span><input type="text" name="notes" value="${esc(e.notes || "")}"></label></details>
     <div class="actions">${isNew ? "" : `<button class="btn danger" value="delete" formnovalidate style="margin-right:auto">${icon("trash")} Entfernen</button>`}
       <button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn primary" value="ok">Speichern</button></div>`, { wide: true });
@@ -395,7 +415,7 @@ async function extDialog(e) {
     return;
   }
   const cfg = remoteCfgFrom(r);
-  Object.assign(cfg, { name: r.name, kind: r.kind, host: r.host, mac: r.mac, check_port: r.check_port || null, broadcast: r.broadcast, notes: r.notes });
+  Object.assign(cfg, { name: r.name, kind: r.kind, host: r.host, mac: r.mac, check_port: r.check_port || null, broadcast: r.broadcast, notes: r.notes, os: r.os, shutdown_cmd: r.shutdown_cmd });
   act(() => apiPost(isNew ? "external/add" : "external/update", isNew ? { cfg } : { id: e.id, cfg }), "Gespeichert");
 }
 

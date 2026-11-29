@@ -62,6 +62,22 @@ class Consoles:
             elif body.get("command") == "update":
                 script_cmd = "apt-get update && apt-get dist-upgrade"
                 title = f"Updates auf {node}"
+            elif body.get("command") == "ct_upgrade":
+                vmid = int(body["ct"])
+                g = self.app.state.guest("lxc", vmid)
+                script_cmd = (f"pct exec {vmid} -- sh -c 'if command -v apt-get >/dev/null; then apt-get update && "
+                              f"apt-get -y dist-upgrade; elif command -v apk >/dev/null; then apk update && apk upgrade; "
+                              f"elif command -v dnf >/dev/null; then dnf -y upgrade; fi'")
+                title = f"Paket-Updates {g['name']} ({vmid})"
+            elif body.get("command") == "ct_app_update":
+                vmid = int(body["ct"])
+                g = self.app.state.guest("lxc", vmid)
+                # „update“ ist der Update-Befehl der Community Scripts im Container (interaktiv)
+                script_cmd = f"pct exec {vmid} -- bash -c 'command -v update >/dev/null && update || echo Kein Update-Befehl gefunden'"
+                title = f"App-Update {g['name']} ({vmid})"
+            elif body.get("command") == "install_sensors":
+                script_cmd = "apt-get update && apt-get install -y lm-sensors && sensors-detect --auto && sensors"
+                title = f"lm-sensors auf {node}"
         if kind == "vnc":
             data = await self.pve.post(f"{base}/vncproxy", {"websocket": 1})
         else:

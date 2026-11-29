@@ -21,6 +21,12 @@ function renderHA(full) {
         <ul class="small"><li>Neustart, Herunterfahren, Ausschalten, Snapshot-Rücksprung und Entfernen von Hardware nur mit <b>doppelter Bestätigung</b> (Hinweis + Name eintippen).</li>
         <li>Löschen und Umwandeln in eine Vorlage sind gesperrt.</li><li>Keine Schalter/Tasten als HA-Entität – nur Sensoren.</li></ul>`
       : `<p class="small muted">Die VM dieses Home Assistant wurde noch nicht erkannt. Die Erkennung läuft über MAC- bzw. IP-Adresse (Gast-Agent). Alternativ in der App-Konfiguration <span class="mono">ha_vmid</span> setzen.</p>`}</div></div>
+    <div class="card"><div class="row spread"><h2 style="margin:0">Benachrichtigungen</h2><button class="btn" id="nt-test">Testmeldung senden</button></div>
+      <p class="small muted">Die App meldet: unerwartet beendete VMs/Container, fehlgeschlagene Backups, fast vollen Speicher, neue Proxmox-Updates,
+      zu hohe Temperaturen, SMART-/ZFS-Probleme und Abschaltungen wegen Leerlauf. Einstellbar in der App-Konfiguration
+      (z. B. <span class="mono">notify_service: notify.mobile_app_…</span> für das Handy). Jede Meldung löst außerdem das HA-Ereignis
+      <span class="mono">proxmox_manager</span> aus – nutzbar als Auslöser in eigenen Automationen.</p>
+      <div id="nt-list" class="small"><span class="spinner"></span></div></div>
     <div class="card"><h2>Proxmox-Zertifikat</h2>
       ${ov.cert_warning ? `<div class="banner bad" style="margin:0 0 10px">Das Zertifikat hat sich geändert. Vergleiche den Fingerabdruck unten mit dem in Proxmox (Knoten → System → Zertifikate → pve-ssl.pem → Details). Nur bestätigen, wenn er übereinstimmt.</div>` : ""}
       ${Object.entries(ov.cert_fingerprints || {}).map(([h, f]) => `<div class="small"><b>${esc(h)}</b> · SHA-256</div><div class="mono small" style="margin-bottom:6px">${esc(f)}</div>`).join("") || '<p class="small muted">–</p>'}
@@ -28,6 +34,11 @@ function renderHA(full) {
       ${ov.cert_warning ? `<button class="btn danger solid" id="cert-ok">Neues Zertifikat bestätigen</button>` : ""}</div>
     <div class="card"><h2>Gäste in Home Assistant</h2><div class="table-wrap"><table><tr><th>Gerät in HA</th><th>ID</th><th>Name</th><th>Typ</th><th>Entitäten-Präfix</th></tr>
       ${ov.guests.filter((g) => !g.template).map((g) => `<tr><td><input type="checkbox" data-v="${g.vmid}" ${hidden.has(g.vmid) ? "" : "checked"}></td><td>${g.vmid}</td><td>${esc(g.name)}${g.is_ha ? ' <span class="badge ha">HA</span>' : ""}</td><td>${g.type === "qemu" ? "VM" : "Container"}</td><td class="mono small">*.pvm_${g.vmid}_…</td></tr>`).join("")}</table></div></div>`;
+  $("#nt-test").onclick = () => act(() => apiPost("notifications/test"), "Testmeldung gesendet");
+  apiGet("notifications").then((d) => {
+    const l = $("#nt-list");
+    if (l) l.innerHTML = d.history.length ? `<div class="table-wrap"><table>${d.history.slice(0, 20).map((x) => `<tr><td class="small">${fmtTime(x.time)}</td><td><b>${esc(x.title)}</b><div class="muted">${esc(x.message)}</div></td></tr>`).join("")}</table></div>` : '<span class="muted">Noch keine Meldungen seit dem Start.</span>';
+  }).catch(() => {});
   const co = $("#cert-ok", el);
   if (co) co.onclick = async () => { if (await confirmDlg("Zertifikat bestätigen", "Nur bestätigen, wenn der Fingerabdruck mit dem in Proxmox übereinstimmt.", "Bestätigen", true)) act(() => apiPost("settings/accept_cert"), "Zertifikat bestätigt"); };
   $$("[data-v]", el).forEach((c) => (c.onchange = () => act(() => apiPost("settings/entities", { vmid: Number(c.dataset.v), enabled: c.checked }), c.checked ? "Wird angelegt" : "Wird entfernt")));

@@ -1,42 +1,70 @@
 configuration:
   host:
-    name: Proxmox-Host
-    description: IP-Adresse oder Name des Proxmox-Servers, z. B. 192.168.0.10 (ohne https:// und ohne Port).
+    name: "Proxmox-Host"
+    description: "IP-Adresse oder Name des Proxmox-Servers, z. B. 192.168.0.10 (ohne https:// und ohne Port)."
   port:
-    name: Port
-    description: Port der Proxmox-Weboberfläche (Standard 8006).
+    name: "Port"
+    description: "Port der Proxmox-Weboberfläche (Standard 8006)."
   extra_hosts:
-    name: Weitere Cluster-Knoten
-    description: Nur bei einem Cluster – Adressen weiterer Knoten, falls der erste nicht erreichbar ist.
+    name: "Weitere Cluster-Knoten"
+    description: "Nur bei einem Cluster – Adressen weiterer Knoten, falls der erste nicht erreichbar ist."
   auth_method:
-    name: Anmeldung
+    name: "Anmeldung"
     description: "password = Benutzer + Passwort (nötig für Host-Shell und Community Scripts), token = API-Token."
   username:
-    name: Benutzer
-    description: z. B. root@pam
+    name: "Benutzer"
+    description: "z. B. root@pam"
   password:
-    name: Passwort
+    name: "Passwort"
   token_id:
-    name: API-Token-ID
+    name: "API-Token-ID"
     description: "Format: benutzer@realm!tokenname, z. B. root@pam!homeassistant"
   token_secret:
-    name: API-Token-Geheimnis
+    name: "API-Token-Geheimnis"
   verify_ssl:
-    name: Zertifikat prüfen
-    description: Nur einschalten, wenn Proxmox ein gültiges Zertifikat hat (Standard ist selbst signiert).
+    name: "Zertifikat prüfen"
+    description: "Nur einschalten, wenn Proxmox ein gültiges Zertifikat hat (Standard ist selbst signiert)."
   ssl_fingerprint:
-    name: Zertifikat-Fingerabdruck (optional)
-    description: SHA-256 des Proxmox-Zertifikats (steht im Protokoll und unter „Home Assistant“ in der App). Wenn gesetzt, wird nur genau dieses Zertifikat akzeptiert.
+    name: "Zertifikat-Fingerabdruck (optional)"
+    description: "SHA-256 des Proxmox-Zertifikats (steht im Protokoll und unter „Home Assistant“ in der App). Wenn gesetzt, wird nur genau dieses Zertifikat akzeptiert."
   ha_vmid:
-    name: ID der Home-Assistant-VM
-    description: 0 = automatisch erkennen. Diese VM wird besonders geschützt.
+    name: "ID der Home-Assistant-VM"
+    description: "0 = automatisch erkennen. Diese VM wird besonders geschützt."
   poll_seconds:
-    name: Abfrageintervall (Sekunden)
+    name: "Abfrageintervall (Sekunden)"
   publish_entities:
-    name: Entitäten in Home Assistant anlegen
-    description: Geräte und Sensoren für Knoten, Speicher, VMs und Container über MQTT.
+    name: "Entitäten in Home Assistant anlegen"
+    description: "Geräte und Sensoren für Knoten, Speicher, VMs und Container über MQTT."
   entity_actions:
-    name: Schalter und Tasten anlegen
-    description: Ein/Aus-Schalter und Tasten (Neustart, Herunterfahren …) für jede VM und jeden Container.
+    name: "Schalter und Tasten anlegen"
+    description: "Ein/Aus-Schalter und Tasten (Neustart, Herunterfahren …) für jede VM und jeden Container."
+  language:
+    name: "Sprache der Oberfläche"
+    description: "auto = wie der Browser, de = Deutsch, en = English"
+  ssh_port:
+    name: "SSH-Port des Proxmox-Hosts"
+    description: "Für Temperaturen und Container-Updates (Standard 22)."
+  notify_service:
+    name: "Benachrichtigungsdienst (optional)"
+    description: "z. B. notify.mobile_app_pixel_10 – zusätzlich zur Meldung in HA."
+  notify_persistent:
+    name: "Meldungen in Home Assistant anzeigen"
+    description: "Als Benachrichtigung in der HA-Seitenleiste."
+  notify_crash:
+    name: "Melden: VM/Container unerwartet beendet"
+  notify_backup:
+    name: "Melden: Backup fehlgeschlagen"
+  notify_storage:
+    name: "Melden: Speicher fast voll (≥ 90 %)"
+  notify_updates:
+    name: "Melden: neue Proxmox-Updates"
+  notify_hardware:
+    name: "Melden: Temperatur, SMART, ZFS"
+  notify_idle:
+    name: "Melden: Abschaltung wegen Leerlauf"
+  temp_cpu_max:
+    name: "Grenze CPU-Temperatur (°C)"
+  temp_disk_max:
+    name: "Grenze Festplatten-Temperatur (°C)"
   log_level:
-    name: Protokollstufe
+    name: "Protokollstufe"

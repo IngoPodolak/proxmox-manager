@@ -35,7 +35,7 @@
     if (q.get("vmid")) { body.type = q.get("type"); body.vmid = Number(q.get("vmid")); }
     else body.node = q.get("node");
     if (withScript && q.get("script")) body.script = q.get("script");
-    if (withScript && q.get("command")) body.command = q.get("command");
+    if (withScript && q.get("command")) { body.command = q.get("command"); if (q.get("ct")) body.ct = Number(q.get("ct")); }
     let sess;
     try {
       const r = await fetch("api/console", { method: "POST", headers: { "Content-Type": "application/json", "X-PVM": "1" }, body: JSON.stringify(body) });

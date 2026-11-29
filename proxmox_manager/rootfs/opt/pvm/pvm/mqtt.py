@@ -14,7 +14,9 @@ import logging
 import os
 import re
 import threading
+import time
 import urllib.request
+from datetime import datetime, timezone
 
 log = logging.getLogger("pvm")
 
@@ -207,6 +209,13 @@ class MqttBridge:
             state_class="measurement", icon="mdi:monitor")
         add("sensor", "pvm_container_laufend", "Container laufend", main,
             sum(1 for g in running if g["type"] == "lxc"), state_class="measurement", icon="mdi:package-variant")
+        add("sensor", "pvm_uebersicht", "Übersicht", main, len(running), icon="mdi:server",
+            json_attributes_topic=f"{BASE}/attr/pvm_uebersicht", unit_of_measurement="laufend")
+        stale = [g for g in st.guests.values() if not g["template"]
+                 and (time.time() - (self.app.backups.last.get(g["vmid"]) or {}).get("ctime", 0)) > 7 * 86400]
+        if self.app.backups.checked:
+            add("sensor", "pvm_backups_veraltet", "Gäste ohne Backup (7 Tage)", main, len(stale),
+                icon="mdi:backup-restore", state_class="measurement")
         if st.cluster:
             add("binary_sensor", "pvm_cluster_quorum", "Cluster-Quorum", main,
                 "ON" if st.cluster["quorate"] else "OFF", payload_on="ON", payload_off="OFF",
@@ -243,6 +252,30 @@ class MqttBridge:
             if n.get("kversion"):
                 add("sensor", f"{o}_kernel", "Kernel", dev, n["kversion"].split(" ")[1]
                     if " " in n["kversion"] else n["kversion"], entity_category="diagnostic", icon="mdi:linux")
+            hw = self.app.hostinfo.data.get(n["name"]) or {}
+            if hw.get("cpu_temp") is not None:
+                add("sensor", f"{o}_cpu_temp", "CPU-Temperatur", dev, hw["cpu_temp"], unit_of_measurement="°C",
+                    device_class="temperature", state_class="measurement")
+            for x in hw.get("disks") or []:
+                ds = _slug(str(x.get("devpath", "")).replace("/dev/", ""))
+                label = str(x.get("devpath", "")).replace("/dev/", "")
+                if x.get("temp") is not None:
+                    add("sensor", f"{o}_disk_{ds}_temp", f"Festplatte {label} Temperatur", dev, x["temp"],
+                        unit_of_measurement="°C", device_class="temperature", state_class="measurement")
+                if x.get("health"):
+                    bad = str(x["health"]).upper() not in ("PASSED", "OK", "UNKNOWN")
+                    add("binary_sensor", f"{o}_disk_{ds}_smart", f"Festplatte {label} SMART", dev,
+                        "ON" if bad else "OFF", device_class="problem", payload_on="ON", payload_off="OFF")
+                if x.get("wearout") not in (None, "N/A", ""):
+                    try:
+                        add("sensor", f"{o}_disk_{ds}_wear", f"Festplatte {label} Lebensdauer", dev,
+                            int(x["wearout"]), unit_of_measurement="%", icon="mdi:harddisk", state_class="measurement")
+                    except (TypeError, ValueError):
+                        pass
+            for z in hw.get("zfs") or []:
+                add("binary_sensor", f"{o}_zfs_{_slug(z.get('name'))}", f"ZFS {z.get('name')}", dev,
+                    "OFF" if str(z.get("health")).upper() == "ONLINE" else "ON", device_class="problem",
+                    payload_on="ON", payload_off="OFF")
             for s in st.storages.values():
                 if s["node"] != n["name"] or not s["maxdisk"]:
                     continue
@@ -264,6 +297,9 @@ class MqttBridge:
             if e.get("mac") and allow_actions:
                 button(f"{o}_wol", "Einschalten (Wake-on-LAN)", dev,
                        lambda sid=e["id"]: self.app.external.wake({"id": sid}), icon="mdi:power")
+            if e.get("ssh_username") and (e.get("has_ssh_password") or e.get("has_ssh_key")) and allow_actions:
+                button(f"{o}_aus", "Herunterfahren", dev,
+                       lambda sid=e["id"]: self.app.external.shutdown({"id": sid}), icon="mdi:power-standby")
 
         # ---- Gäste
         for g in st.guests.values():
@@ -311,6 +347,14 @@ class MqttBridge:
             add("sensor", f"{o}_ip", "IP-Adresse", dev, (g.get("ips") or ["–"])[0], icon="mdi:ip-network",
                 json_attributes_topic=f"{BASE}/attr/{o}_ip")
             add("sensor", f"{o}_knoten", "Knoten", dev, g["node"], entity_category="diagnostic", icon="mdi:server")
+            lb = (self.app.backups.last.get(vmid) or {}).get("ctime")
+            if self.app.backups.checked:
+                add("sensor", f"{o}_letztes_backup", "Letztes Backup", dev,
+                    datetime.fromtimestamp(lb, timezone.utc).isoformat() if lb else "unknown",
+                    device_class="timestamp", icon="mdi:backup-restore")
+            if g["type"] == "lxc" and vmid in self.app.hostinfo.ct_updates:
+                add("sensor", f"{o}_paket_updates", "Paket-Updates", dev, max(0, self.app.hostinfo.ct_updates[vmid]),
+                    icon="mdi:package-up", state_class="measurement")
             if is_ha:
                 add("binary_sensor", f"{o}_ha", "Home-Assistant-VM", dev, "ON", payload_on="ON", payload_off="OFF",
                     entity_category="diagnostic", icon="mdi:home-assistant")
@@ -334,9 +378,36 @@ class MqttBridge:
         return ents, cmds
 
     def attributes(self):
+        st = self.app.state
         out = {}
-        for g in self.app.state.guests.values():
+        for g in st.guests.values():
             out[f"{BASE}/attr/pvm_{g['vmid']}_ip"] = {"alle": g.get("ips") or []}
+        # Alles für die Dashboard-Karte in einer Entität
+        hidden = set(int(x) for x in self.app.settings.data.get("hidden_entities") or [])
+        guests = []
+        for g in sorted(st.guests.values(), key=lambda x: x["vmid"]):
+            if g["template"] or g["vmid"] in hidden:
+                continue
+            rs = self.app.remote.summary(g["vmid"])
+            protos = [p for p in ("rdp", "vnc", "ssh") if rs.get(p) or (g.get("ports") or {}).get(p)]
+            guests.append({"id": g["vmid"], "name": g["name"], "type": g["type"], "node": g["node"],
+                           "status": g["status"], "cpu": round(g["cpu"] * 100, 1),
+                           "mem": round(100 * g["mem"] / g["maxmem"], 1) if g["maxmem"] else 0,
+                           "mem_used": g["mem"], "mem_total": g["maxmem"], "uptime": g["uptime"],
+                           "ip": (g.get("ips") or [None])[0], "ha": st.is_ha(g), "remote": protos,
+                           "default": rs.get("default"), "tags": g.get("tags") or [],
+                           "backup": (self.app.backups.last.get(g["vmid"]) or {}).get("ctime")})
+        ext = [{"id": e["id"], "name": e["name"], "host": e["host"], "online": e.get("online"), "kind": e.get("kind"),
+                "wol": bool(e.get("mac")), "remote": [p for p in ("rdp", "vnc", "ssh") if e.get(p)],
+                "entity": f"pvm_ext_{_slug(e['name'])}_{e['id']}"} for e in self.app.external.public()]
+        nodes = [{"name": n["name"], "status": n["status"], "cpu": round(n["cpu"] * 100, 1),
+                  "mem": round(100 * n["mem"] / n["maxmem"], 1) if n["maxmem"] else 0,
+                  "temp": (self.app.hostinfo.data.get(n["name"]) or {}).get("cpu_temp"),
+                  "updates": n.get("updates")} for n in st.nodes.values()]
+        out[f"{BASE}/attr/pvm_uebersicht"] = {"guests": guests, "external": ext, "nodes": nodes,
+                                               "ingress": self.app.addon_info.get("ingress_url") or "",
+                                               "slug": self.app.addon_info.get("slug") or "",
+                                               "actions": bool(self.app.opts.get("entity_actions", True))}
         return out
 
     # ------------------------------------------------------------ Veröffentlichen

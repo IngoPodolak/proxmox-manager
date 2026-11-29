@@ -10,6 +10,7 @@ RUN apk add --no-cache \
         py3-aiohttp \
         py3-yarl \
         py3-paho-mqtt \
+        py3-paramiko \
         ca-certificates \
         curl \
         bash

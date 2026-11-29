@@ -151,6 +151,33 @@ Herunterfahren externer Rechner ist (noch) nicht eingebaut.
 
 - Firewall-, Benutzer- und Speicherverwaltung von Proxmox selbst (dafür weiter die Proxmox-Oberfläche)
 
+## Wartung, Benachrichtigungen, Backups, Auto-Aus
+
+- **Wartung:** Temperaturen (CPU per SSH zum Host – dort muss `lm-sensors` installiert sein, Knopf in der App),
+  Festplatten mit SMART, Temperatur und Lebensdauer, ZFS-Zustand. Container-Updates (apt/apk/dnf) werden alle
+  6 Stunden geprüft und lassen sich im Terminal installieren; Community-Script-Container zusätzlich per „App aktualisieren“.
+- **Benachrichtigungen:** einstellbar in der Konfiguration (`notify_*`). Mit `notify_service: notify.mobile_app_…`
+  kommen sie zusätzlich aufs Handy. Jede Meldung löst das HA-Ereignis `proxmox_manager` aus (Felder `type`, `title`,
+  `message`, `id`) – z. B. für eigene Automationen.
+- **Backups:** Reiter „Backups“ – letztes Backup je Gast, Zeitpläne (laufen in Proxmox selbst), Proxmox Backup Server.
+- **Auto-Aus:** je VM unter „Optionen“ – nach X Stunden mit wenig CPU- und Netzwerklast herunterfahren.
+
+## Dashboard-Karte
+
+Die App legt die Karte unter `/local/proxmox-manager/proxmox-manager-card.js` ab. Einmal als Dashboard-Ressource
+(JavaScript-Modul) hinzufügen, dann:
+
+```yaml
+type: custom:proxmox-manager-card
+title: Server
+show_nodes: true
+show_external: true
+hide_stopped: false
+# guests: [101, 103]
+```
+
+RDP/VNC/SSH-Knöpfe in der Karte öffnen den Fernzugang direkt (nur für Administratoren).
+
 ## Sicherheit
 
 Die App verwaltet Proxmox mit vollen Rechten. Bitte diese Punkte kennen:

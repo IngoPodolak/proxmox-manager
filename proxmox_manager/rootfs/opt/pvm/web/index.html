@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proxmox Manager</title>
+<script src="i18n.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,6 +13,8 @@
   <nav>
     <button data-tab="overview" class="active">Übersicht</button>
     <button data-tab="create">Neu anlegen</button>
+    <button data-tab="backups">Backups</button>
+    <button data-tab="maint">Wartung</button>
     <button data-tab="scripts">Community Scripts</button>
     <button data-tab="storage">Speicher</button>
     <button data-tab="tasks">Aufgaben</button>
@@ -24,6 +27,8 @@
   <section id="tab-overview"></section>
   <section id="tab-guest" hidden></section>
   <section id="tab-create" hidden></section>
+  <section id="tab-backups" hidden></section>
+  <section id="tab-maint" hidden></section>
   <section id="tab-scripts" hidden></section>
   <section id="tab-storage" hidden></section>
   <section id="tab-tasks" hidden></section>
@@ -38,5 +43,7 @@
 <script src="storage.js"></script>
 <script src="tasks.js"></script>
 <script src="ha.js"></script>
+<script src="backups.js"></script>
+<script src="maintenance.js"></script>
 </body>
 </html>

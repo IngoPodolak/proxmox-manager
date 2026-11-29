@@ -1,39 +1,66 @@
 configuration:
   host:
-    name: Proxmox host
-    description: IP address or hostname of the Proxmox server, e.g. 192.168.0.10 (no https://, no port).
+    name: "Proxmox host"
+    description: "IP address or hostname of the Proxmox server, e.g. 192.168.0.10 (no https://, no port)."
   port:
-    name: Port
-    description: Port of the Proxmox web UI (default 8006).
+    name: "Port"
+    description: "Port of the Proxmox web UI (default 8006)."
   extra_hosts:
-    name: Additional cluster nodes
-    description: Cluster only – fallback addresses if the first node is unreachable.
+    name: "Additional cluster nodes"
+    description: "Cluster only – fallback addresses if the first node is unreachable."
   auth_method:
-    name: Authentication
+    name: "Authentication"
     description: "password = user + password (required for host shell and community scripts), token = API token."
   username:
-    name: User
-    description: e.g. root@pam
+    name: "User"
+    description: "e.g. root@pam"
   password:
-    name: Password
+    name: "Password"
   token_id:
-    name: API token ID
+    name: "API token ID"
     description: "Format: user@realm!tokenname"
   token_secret:
-    name: API token secret
+    name: "API token secret"
   verify_ssl:
-    name: Verify certificate
+    name: "Verify certificate"
   ssl_fingerprint:
-    name: Certificate fingerprint (optional)
-    description: SHA-256 of the Proxmox certificate (shown in the log and in the app). If set, only this certificate is accepted.
+    name: "Certificate fingerprint (optional)"
+    description: "SHA-256 of the Proxmox certificate (shown in the log and in the app). If set, only this certificate is accepted."
   ha_vmid:
-    name: Home Assistant VM ID
-    description: 0 = detect automatically. This VM is specially protected.
+    name: "Home Assistant VM ID"
+    description: "0 = detect automatically. This VM is specially protected."
   poll_seconds:
-    name: Poll interval (seconds)
+    name: "Poll interval (seconds)"
   publish_entities:
-    name: Create Home Assistant entities
+    name: "Create Home Assistant entities"
   entity_actions:
-    name: Create switches and buttons
+    name: "Create switches and buttons"
+  language:
+    name: "UI language"
+    description: "auto = browser language, de = German, en = English"
+  ssh_port:
+    name: "SSH port of the Proxmox host"
+    description: "Used for temperatures and container updates (default 22)."
+  notify_service:
+    name: "Notify service (optional)"
+    description: "e.g. notify.mobile_app_phone – in addition to the HA notification."
+  notify_persistent:
+    name: "Show notifications in Home Assistant"
+  notify_crash:
+    name: "Notify: VM/container stopped unexpectedly"
+  notify_backup:
+    name: "Notify: backup failed"
+  notify_storage:
+    name: "Notify: storage almost full (≥ 90 %)"
+  notify_updates:
+    name: "Notify: new Proxmox updates"
+  notify_hardware:
+    name: "Notify: temperature, SMART, ZFS"
+  notify_idle:
+    name: "Notify: idle shutdown"
+  temp_cpu_max:
+    name: "CPU temperature limit (°C)"
+  temp_disk_max:
+    name: "Disk temperature limit (°C)"
   log_level:
-    name: Log level
+    name: "Log level"

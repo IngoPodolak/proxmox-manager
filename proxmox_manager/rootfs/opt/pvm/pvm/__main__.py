@@ -16,10 +16,15 @@ from .mqtt import MqttBridge
 from .pve import Pve, PveError
 from .remote import Remote
 from .external import External
+from .backups import Backups
+from .hostinfo import HostInfo
+from .idle import Idle
+from .notify import Notifier
+from . import ssh
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -41,10 +46,35 @@ class App:
         self.consoles = Consoles(self)
         self.remote = Remote(self)
         self.external = External(self)
+        self.hostinfo = HostInfo(self)
+        self.backups = Backups(self)
+        self.idle = Idle(self)
+        self.notifier = Notifier(self)
+        self.state.listeners.append(lambda: self.bg(self.after_poll()))
         self.scripts = Scripts(self)
         self.mqtt = MqttBridge(self)
         self.state.listeners.append(self.mqtt.publish)
         self._bg = set()
+        self.addon_info = config.ADDON_INFO
+
+    _after_busy = False
+
+    async def after_poll(self):
+        """Nach jeder Abfrage: Meldungen und Leerlauf-Abschaltung prüfen."""
+        if self._after_busy:
+            return
+        self._after_busy = True
+        try:
+            await self.notifier.check()
+            await self.idle.check()
+        except Exception:  # noqa: BLE001
+            log.exception("Prüfung nach Abfrage")
+        finally:
+            self._after_busy = False
+
+    def idle_recent(self, vmid):
+        import time  # noqa: PLC0415
+        return time.time() - self.idle.recent.get(int(vmid), 0) < 900
 
     def bg(self, coro):
         t = asyncio.ensure_future(coro)
@@ -73,19 +103,31 @@ class App:
                         entity_actions=self.opts.get("entity_actions", True), external=self.external.public(),
                         remote_sessions=self.remote.active, cert_warning=self.pve.cert_warning,
                         cert_fingerprints={h: Pve.fmt_fp(f) for h, f in self.pve.fingerprints.items()},
-                        cert_pinned=bool(self.pve.pin))
+                        cert_pinned=bool(self.pve.pin), ct_updates=self.hostinfo.ct_updates,
+                        last_backup={k: v["ctime"] for k, v in self.backups.last.items()},
+                        idle={k: v for k, v in (self.settings.data.get("idle") or {}).items() if v.get("enabled")},
+                        language=self.opts.get("language", "auto"))
             return snap
         routes = {
             "guest": a.detail, "guest/rrd": a.rrd, "guest/backups": a.backups,
             "node/rrd": a.node_rrd, "node/info": a.node_info, "node/isos": a.isos, "node/hardware": a.hardware,
             "node/templates": a.templates, "storage/content": a.storage_content, "nextid": a.nextid,
             "tasks": a.tasks, "task": a.task_log, "remote": self.remote.get,
+            "backups/jobs": self.backups.jobs,
         }
         if path in routes:
             return await routes[path](q)
         if path == "node/updates":
             n = self.state.nodes.get(q["node"]) or {}
             return {"updates": n.get("updates"), "list": n.get("update_list") or []}
+        if path == "hardware":
+            return self.hostinfo.snapshot()
+        if path == "backups/overview":
+            return self.backups.overview()
+        if path == "idle":
+            return self.idle.status(int(q["vmid"]))
+        if path == "notifications":
+            return {"history": self.notifier.history}
         if path == "scripts":
             self.bg(self.scripts.ensure())
             return {"status": self.scripts.status(), "items": self.scripts.list()}
@@ -107,6 +149,29 @@ class App:
             return res
         if path == "console":
             return await self.consoles.open(body)
+        more = {"backups/job/save": self.backups.save_job, "backups/job/delete": self.backups.delete_job,
+                "backups/job/run": self.backups.run_job, "backups/pbs": self.backups.add_pbs,
+                "idle/save": self.idle.save, "external/shutdown": self.external.shutdown}
+        if path in more:
+            res = await more[path](body)
+            self.kick()
+            return res
+        if path == "backups/rescan":
+            await self.backups.scan()
+            return {"ok": True}
+        if path == "hardware/refresh":
+            await self.hostinfo.poll(force=True)
+            self.mqtt.publish()
+            return {"ok": True}
+        if path == "hardware/ct_check":
+            self.bg(self.hostinfo.check_ct_updates())
+            return {"ok": True}
+        if path == "hardware/forget_hostkey":
+            ssh.forget(self.hostinfo.node_host(body["node"]))
+            return {"ok": True}
+        if path == "notifications/test":
+            await self.notifier.send("test", "Testmeldung", "Benachrichtigungen vom Proxmox Manager funktionieren.")
+            return {"ok": True}
         ext = {"external/add": self.external.add, "external/delete": self.external.delete,
                "external/wake": self.external.wake}
         if path in ext:
@@ -259,8 +324,6 @@ def build_web(app):
 
 def ingress_port():
     """Port für die Weboberfläche: vom Supervisor zugewiesen (ingress_port: 0), sonst 8097."""
-    if os.environ.get("PVM_PORT"):
-        return int(os.environ["PVM_PORT"])
     import urllib.request  # noqa: PLC0415
     token = os.environ.get("SUPERVISOR_TOKEN")
     if token:
@@ -268,12 +331,29 @@ def ingress_port():
             req = urllib.request.Request("http://supervisor/addons/self/info",
                                          headers={"Authorization": f"Bearer {token}"})
             with urllib.request.urlopen(req, timeout=10) as resp:
-                p = (json.loads(resp.read()).get("data") or {}).get("ingress_port")
-                if p:
-                    return int(p)
+                config.ADDON_INFO.update(json.loads(resp.read()).get("data") or {})
         except Exception as err:  # noqa: BLE001
-            log.warning("Ingress-Port nicht ermittelbar: %s", err)
-    return 8097
+            log.warning("App-Infos nicht ermittelbar: %s", err)
+    if os.environ.get("PVM_PORT"):
+        return int(os.environ["PVM_PORT"])
+    return int(config.ADDON_INFO.get("ingress_port") or 8097)
+
+
+def install_card():
+    """Dashboard-Karte nach /homeassistant/www/proxmox-manager/ kopieren (erreichbar als /local/…)."""
+    import shutil  # noqa: PLC0415
+    src = os.path.join(os.path.dirname(WEB_DIR), "card", "proxmox-manager-card.js")
+    dst_dir = config.ROOT + "/homeassistant/www/proxmox-manager"
+    try:
+        if not os.path.isdir(config.ROOT + "/homeassistant"):
+            return
+        os.makedirs(dst_dir, exist_ok=True)
+        dst = os.path.join(dst_dir, "proxmox-manager-card.js")
+        if not os.path.exists(dst) or open(src, "rb").read() != open(dst, "rb").read():
+            shutil.copyfile(src, dst)
+            log.info("Dashboard-Karte bereitgestellt: /local/proxmox-manager/proxmox-manager-card.js")
+    except OSError as err:
+        log.warning("Dashboard-Karte konnte nicht kopiert werden: %s", err)
 
 
 async def main_async():
@@ -285,6 +365,7 @@ async def main_async():
     except Exception as err:  # noqa: BLE001
         log.debug("Zertifikatsprüfung: %s", err)
     app.mqtt.start(loop)
+    install_card()
     if not app.pve.configured:
         log.warning("Proxmox ist noch nicht eingerichtet – bitte in der App-Konfiguration Host und Zugangsdaten "
                     "eintragen und die App neu starten.")
@@ -295,6 +376,8 @@ async def main_async():
     await loop.run_in_executor(None, app.remote.migrate)
     poller = asyncio.ensure_future(app.state.loop())
     ext_loop = asyncio.ensure_future(app.external.loop())
+    hw_loop = asyncio.ensure_future(app.hostinfo.loop())
+    bk_loop = asyncio.ensure_future(app.backups.loop())
     app.bg(app.scripts.ensure())
     runner = web.AppRunner(build_web(app), access_log=None)
     await runner.setup()
@@ -321,6 +404,8 @@ async def main_async():
         pass
     poller.cancel()
     ext_loop.cancel()
+    hw_loop.cancel()
+    bk_loop.cancel()
     app.mqtt.shutdown()
     await runner.cleanup()
     await app.pve.close()

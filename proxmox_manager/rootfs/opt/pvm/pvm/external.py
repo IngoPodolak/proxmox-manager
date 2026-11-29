@@ -73,7 +73,7 @@ class External:
         cfg = body.get("cfg") or {}
         e = {"id": secrets.token_hex(4), "name": cfg.get("name"), "host": cfg.get("host"), "mac": cfg.get("mac") or "",
              "kind": cfg.get("kind") or "server", "notes": cfg.get("notes") or "", "check_port": cfg.get("check_port"),
-             "broadcast": cfg.get("broadcast") or ""}
+             "broadcast": cfg.get("broadcast") or "", "os": cfg.get("os") or "", "shutdown_cmd": cfg.get("shutdown_cmd") or ""}
         self._validate(e)
         self.app.remote.merge(e, cfg, f"ext:{e['id']}", e["name"])
         with self.app.settings.lock:
@@ -88,7 +88,7 @@ class External:
             if not e:
                 raise KeyError(sid)
             new = dict(e)
-            for k in ("name", "host", "mac", "kind", "notes", "check_port", "broadcast"):
+            for k in ("name", "host", "mac", "kind", "notes", "check_port", "broadcast", "os", "shutdown_cmd"):
                 if k in cfg:
                     new[k] = cfg[k]
             self._validate(new)
@@ -123,6 +123,33 @@ class External:
         bc = (e.get("broadcast") or "").strip() or "255.255.255.255"
         await asyncio.get_running_loop().run_in_executor(None, wol, e["mac"], bc)
         log.info("Wake-on-LAN an %s (%s) gesendet", e["name"], e["mac"])
+        return {"ok": True}
+
+    async def shutdown(self, body):
+        """Per SSH herunterfahren (Linux: shutdown/poweroff, Windows mit OpenSSH: shutdown /s)."""
+        from . import ssh  # noqa: PLC0415
+        e = self.get(body["id"])
+        if not e:
+            raise KeyError(body["id"])
+        user = e.get("ssh_username")
+        pw = secrets.resolve(e.get("ssh_password") or "")
+        key = secrets.resolve(e.get("ssh_key") or "")
+        if not user or not (pw or key):
+            raise PveError("Zum Herunterfahren bitte SSH mit Benutzer und Passwort oder Schlüssel einrichten", 400)
+        cmd = (e.get("shutdown_cmd") or "").strip() or (
+            "shutdown /s /t 0" if e.get("kind") == "pc" and e.get("os") == "windows" else
+            ("shutdown -h now" if user == "root" else "sudo -n shutdown -h now"))
+        try:
+            code, out, err = await ssh.run(e["host"], cmd, user=user, password=pw or None, key=key or None,
+                                           port=e.get("ssh_port") or 22, timeout=20)
+        except ssh.SshError as err2:
+            if "closed" in str(err2).lower() or "EOF" in str(err2):
+                code, out, err = 0, "", ""        # Verbindung bricht beim Herunterfahren oft ab
+            else:
+                raise PveError(str(err2), 502) from err2
+        if code not in (0, -1):
+            raise PveError(f"Befehl fehlgeschlagen ({code}): {(err or out).strip()[:200]}", 502)
+        log.info("Herunterfahren an %s gesendet", e["name"])
         return {"ok": True}
 
     # ------------------------------------------------------------ Status

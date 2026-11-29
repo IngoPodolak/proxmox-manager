@@ -192,3 +192,4 @@ a { color: var(--accent); }
 .gicon.extc { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .badge.ext { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .guest .quick .rbtn { font-size: 12px; font-weight: 700; padding: 3px 8px; color: var(--accent2); }
+h2 svg { width: 20px; height: 20px; vertical-align: -3px; }

@@ -627,6 +627,27 @@ function renderOptions(g) {
     await setCfg(g, set, del);
     renderGuestBody();
   };
+  if (!g.is_ha) renderIdleBox(g);
+}
+
+async function renderIdleBox(g) {
+  const box = document.createElement("div");
+  box.className = "card";
+  box.style.marginTop = "16px";
+  $("#g-body").appendChild(box);
+  let c = {};
+  try { c = await apiGet("idle", { vmid: g.vmid }); } catch (e) { /* egal */ }
+  box.innerHTML = `<h2>Automatisch ausschalten bei Leerlauf</h2>
+    <p class="small muted">Praktisch für Testsysteme: Wird ${g.type === "qemu" ? "die VM" : "der Container"} eine Weile nicht genutzt, schaltet die App sie aus.</p>
+    <label class="check"><input type="checkbox" id="idle-en" ${c.enabled ? "checked" : ""}> <span><b>Aktiv</b>${c.enabled && c.idle_since ? ` – ungenutzt seit ${fmtUptime(c.idle_for)}` : ""}</span></label>
+    <div class="fgrid">
+      <label class="field"><span>Nach (Stunden)</span><input type="number" id="idle-h" min="0.25" step="0.25" value="${c.hours ?? 2}"></label>
+      <label class="field"><span>CPU unter (%)</span><input type="number" id="idle-cpu" min="0.5" step="0.5" value="${c.cpu ?? 5}"></label>
+      <label class="field"><span>Netzwerk unter (kB/s)</span><input type="number" id="idle-net" min="0" step="5" value="${c.net ?? 50}"></label>
+      <label class="field"><span>Dann</span><select id="idle-act"><option value="shutdown" ${c.action !== "stop" ? "selected" : ""}>Herunterfahren</option><option value="stop" ${c.action === "stop" ? "selected" : ""}>Ausschalten erzwingen</option></select></label></div>
+    <div class="actions"><button class="btn primary" id="idle-save">Speichern</button></div>`;
+  $("#idle-save").onclick = () => act(() => apiPost("idle/save", { vmid: g.vmid, enabled: $("#idle-en").checked, hours: Number($("#idle-h").value),
+    cpu: Number($("#idle-cpu").value), net: Number($("#idle-net").value), action: $("#idle-act").value }), "Gespeichert");
 }
 
 // ---- Snapshots

@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.5.0 (Beta)
+- **Englische Oberfläche** (Option `language`: auto/de/en)
+- **Benachrichtigungen**: VM/Container unerwartet beendet, Backup fehlgeschlagen, Speicher fast voll, neue Updates,
+  Temperatur/SMART/ZFS, Leerlauf-Abschaltung – als HA-Meldung, optional ans Handy, plus HA-Ereignis `proxmox_manager`
+- **Wartung**: CPU-Temperatur (per SSH, lm-sensors), Festplatten mit SMART/Temperatur/Lebensdauer, ZFS-Zustand,
+  Paket-Updates in Containern und App-Update für Community-Script-Container
+- **Backups**: Überblick „letztes Backup“ je Gast, Zeitpläne anlegen/bearbeiten/ausführen, Proxmox Backup Server einbinden
+- **Auto-Aus**: Testsysteme nach einstellbarer Leerlaufzeit automatisch ausschalten
+- **Externe Server herunterfahren** per SSH (Linux, Windows mit OpenSSH)
+- **Dashboard-Karte** `custom:proxmox-manager-card` (wird automatisch nach /local/proxmox-manager/ kopiert)
+- Neue Entitäten: CPU-/Plattentemperatur, SMART, ZFS, letztes Backup, Paket-Updates, Übersicht
+
 ## 0.4.0 (Beta)
 - Sicherheit: Schutz gegen Befehle fremder Webseiten (CSRF), Prüfung von Knoten-/Speichernamen,
   Zertifikat-Fingerabdruck wird gemerkt und bei Änderung gesperrt, optional fest vorgebbar (`ssl_fingerprint`)

@@ -1,6 +1,6 @@
 name: Proxmox Manager
 stage: experimental
-version: "0.4.0"
+version: "0.5.0"
 slug: proxmox_manager
 description: >-
   (Beta) Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
@@ -23,6 +23,8 @@ panel_title: Proxmox
 panel_admin: true
 hassio_api: true
 hassio_role: default
+# Benachrichtigungen und Ereignisse an Home Assistant
+homeassistant_api: true
 services:
   - mqtt:want
 # Zugangsdaten für RDP/VNC/SSH werden in der secrets.yaml von Home Assistant abgelegt
@@ -43,6 +45,18 @@ options:
   poll_seconds: 10
   publish_entities: true
   entity_actions: true
+  language: auto
+  ssh_port: 22
+  notify_service: ""
+  notify_persistent: true
+  notify_crash: true
+  notify_backup: true
+  notify_storage: true
+  notify_updates: true
+  notify_hardware: true
+  notify_idle: true
+  temp_cpu_max: 85
+  temp_disk_max: 55
   log_level: info
 schema:
   host: str?
@@ -60,4 +74,16 @@ schema:
   poll_seconds: int(5,300)
   publish_entities: bool
   entity_actions: bool
+  language: list(auto|de|en)
+  ssh_port: port
+  notify_service: str?
+  notify_persistent: bool
+  notify_crash: bool
+  notify_backup: bool
+  notify_storage: bool
+  notify_updates: bool
+  notify_hardware: bool
+  notify_idle: bool
+  temp_cpu_max: int(40,110)
+  temp_disk_max: int(30,80)
   log_level: list(debug|info|warning|error)
