@@ -1,3 +1,4 @@
+# Basis: offizielles Apache-Guacamole-Image (guacd für RDP/VNC/SSH), amd64 und arm64
 build_from:
-  amd64: ghcr.io/home-assistant/amd64-base-debian:trixie
-  aarch64: ghcr.io/home-assistant/aarch64-base-debian:trixie
+  amd64: guacamole/guacd:1.6.0
+  aarch64: guacamole/guacd:1.6.0

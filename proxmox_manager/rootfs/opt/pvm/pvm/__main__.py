@@ -14,10 +14,12 @@ from .actions import Actions
 from .console import Consoles
 from .mqtt import MqttBridge
 from .pve import Pve, PveError
+from .remote import Remote
+from .external import External
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -36,6 +38,8 @@ class App:
         self.state = State(self)
         self.actions = Actions(self)
         self.consoles = Consoles(self)
+        self.remote = Remote(self)
+        self.external = External(self)
         self.scripts = Scripts(self)
         self.mqtt = MqttBridge(self)
         self.state.listeners.append(self.mqtt.publish)
@@ -65,13 +69,14 @@ class App:
             snap = self.state.snapshot()
             snap.update(mqtt=self.mqtt.status(), scripts=self.scripts.status(), app_version=VERSION,
                         consoles=self.consoles.active, hidden_entities=self.settings.data.get("hidden_entities"),
-                        entity_actions=self.opts.get("entity_actions", True))
+                        entity_actions=self.opts.get("entity_actions", True), external=self.external.public(),
+                        remote_sessions=self.remote.active)
             return snap
         routes = {
             "guest": a.detail, "guest/rrd": a.rrd, "guest/backups": a.backups,
             "node/rrd": a.node_rrd, "node/info": a.node_info, "node/isos": a.isos, "node/hardware": a.hardware,
             "node/templates": a.templates, "storage/content": a.storage_content, "nextid": a.nextid,
-            "tasks": a.tasks, "task": a.task_log,
+            "tasks": a.tasks, "task": a.task_log, "remote": self.remote.get,
         }
         if path in routes:
             return await routes[path](q)
@@ -99,6 +104,22 @@ class App:
             return res
         if path == "console":
             return await self.consoles.open(body)
+        ext = {"external/add": self.external.add, "external/delete": self.external.delete,
+               "external/wake": self.external.wake}
+        if path in ext:
+            res = await ext[path](body)
+            self.mqtt.publish()
+            return res
+        if path == "external/update":
+            res = await self.external.update(body["id"], body.get("cfg") or {})
+            self.mqtt.publish()
+            return res
+        if path == "remote/open":
+            return await self.remote.open(body)
+        if path == "remote/save":
+            res = await self.remote.save(body)
+            self.state._ips_time = 0          # Ports bald neu prüfen
+            return res
         if path == "scripts/refresh":
             self.bg(self.scripts.ensure(force=True))
             return {"ok": True}
@@ -189,6 +210,7 @@ def build_web(app):
     w.router.add_post("/api/{path:.+}", api_post)
     w.router.add_put("/upload", upload)
     w.router.add_get("/ws/console", console_ws)
+    w.router.add_get("/ws/remote", app.remote.ws)
     w.router.add_get("/", static)
     w.router.add_get("/{name:.+}", static)
     return w
@@ -203,10 +225,11 @@ async def main_async():
         log.warning("Proxmox ist noch nicht eingerichtet – bitte in der App-Konfiguration Host und Zugangsdaten "
                     "eintragen und die App neu starten.")
     poller = asyncio.ensure_future(app.state.loop())
+    ext_loop = asyncio.ensure_future(app.external.loop())
     app.bg(app.scripts.ensure())
     runner = web.AppRunner(build_web(app), access_log=None)
     await runner.setup()
-    port = int(os.environ.get("PVM_PORT", "8099"))
+    port = int(os.environ.get("PVM_PORT", "8097"))
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
     log.info("Proxmox Manager %s – Weboberfläche auf Port %s bereit", VERSION, port)
@@ -219,6 +242,7 @@ async def main_async():
     await stop.wait()
     log.info("Beende …")
     poller.cancel()
+    ext_loop.cancel()
     app.mqtt.shutdown()
     await runner.cleanup()
     await app.pve.close()

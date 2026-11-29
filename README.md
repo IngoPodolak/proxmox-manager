@@ -11,7 +11,9 @@ HA-Entitäten für jede VM und jeden Container.
 - **Steuern**: Starten, Herunterfahren, Neustarten, Ausschalten, Reset, Pausieren
 - **Neu anlegen**: Assistent für VMs (Windows 11/10, Linux, NAS-Systeme …) und Container
 - **Hardware ändern**: CPU, RAM, Festplatten (hinzufügen, vergrößern, verschieben), CD/ISO, Netzwerk, USB- und PCI-Durchreichung, BIOS/UEFI, TPM
-- **Konsole im Browser**: Bildschirm (noVNC) mit Strg+Alt+Entf, Terminal für Container, Host-Shell – auch von unterwegs über HA
+- **RDP, VNC und SSH im Browser** direkt zum Gastsystem – mit einem Klick aus der Übersicht
+- **Externe Server** (PCs, NAS, andere Server) mit Status, Wake-on-LAN und Fernzugang, als „extern“ gekennzeichnet
+- **Proxmox-Konsole im Browser**: Bildschirm (noVNC) mit Strg+Alt+Entf, Terminal für Container, Host-Shell – auch von unterwegs über HA
 - **Snapshots und Backups** anlegen, zurückspringen, wiederherstellen
 - **Community Scripts** (community-scripts.org) durchsuchen und mit einem Klick in der Host-Shell starten
 - **ISO-Dateien** hochladen oder direkt per Internetadresse auf Proxmox laden

@@ -1,18 +1,20 @@
 name: Proxmox Manager
-version: "0.1.0"
+version: "0.2.0"
 slug: proxmox_manager
 description: >-
   Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
-  Hardware ändern, Konsole/Shell im Browser, Community Scripts und HA-Entitäten.
+  Hardware ändern, Konsole/Shell, RDP/VNC/SSH im Browser, externe Server,
+  Community Scripts und HA-Entitäten.
 url: https://github.com/IngoPodolak/proxmox-manager
 arch:
   - amd64
   - aarch64
 startup: application
 boot: auto
-init: false
 ingress: true
-ingress_port: 8099
+ingress_port: 8097
+# Wake-on-LAN (Broadcast) und direkter Zugriff auf Geräte im Heimnetz
+host_network: true
 ingress_stream: true
 panel_icon: mdi:server
 panel_title: Proxmox

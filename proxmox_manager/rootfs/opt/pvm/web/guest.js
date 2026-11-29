@@ -1,7 +1,7 @@
 "use strict";
 // Detailansicht einer VM bzw. eines Containers: Übersicht, Hardware, Optionen, Snapshots, Backups, Konsole
 
-const GTABS = [["summary", "Übersicht"], ["hardware", "Hardware"], ["options", "Optionen"], ["snapshots", "Snapshots"], ["backups", "Backups"], ["console", "Konsole"], ["ha", "Home Assistant"]];
+const GTABS = [["summary", "Übersicht"], ["hardware", "Hardware"], ["options", "Optionen"], ["snapshots", "Snapshots"], ["backups", "Backups"], ["console", "Konsole"], ["remote", "Fernzugang"], ["ha", "Home Assistant"]];
 const DISK_RE = /^(scsi|sata|ide|virtio)\d+$/;
 const OSTYPES = { win11: "Windows 11/2022/2025", win10: "Windows 10/2016/2019", win8: "Windows 8/2012", win7: "Windows 7/2008r2", l26: "Linux (Kernel 2.6–6.x)", l24: "Linux 2.4", solaris: "Solaris", other: "Andere" };
 const CPU_TYPES = ["host", "x86-64-v2-AES", "x86-64-v3", "x86-64-v4", "kvm64", "qemu64", "max"];
@@ -67,7 +67,8 @@ function renderGuestHead(g) {
   const ic = g.is_ha ? "ha" : isQ ? "vm" : "lxc";
   let actions = "";
   if (g.template) actions = `<button class="btn" data-a="clone">${icon("copy")} Klonen</button><button class="btn danger" data-a="delete">${icon("trash")} Löschen</button>`;
-  else if (run) actions = `<button class="btn primary" data-a="console">${icon("term")} Konsole</button>
+  else if (run) actions = `${remoteProtos(g).map((p) => `<button class="btn" data-rp="${p}">${icon("open")} ${p.toUpperCase()}</button>`).join("")}
+      <button class="btn primary" data-a="console">${icon("term")} Konsole</button>
       ${paused ? `<button class="btn" data-a="resume">${icon("play")} Fortsetzen</button>` : ""}
       <button class="btn" data-a="reboot">${icon("restart")} Neustart</button>
       <button class="btn" data-a="shutdown">${icon("power")} Herunterfahren</button>
@@ -82,6 +83,7 @@ function renderGuestHead(g) {
         ${(g.tags || []).map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}</div></div>
     <div class="dactions">${actions}</div></div>`;
   $$("#g-head [data-a]").forEach((b) => (b.onclick = () => guestAction(g, b.dataset.a)));
+  $$("#g-head [data-rp]").forEach((b) => (b.onclick = () => openRemote(String(g.vmid), b.dataset.rp, g.name)));
 }
 
 async function guestAction(g, a) {
@@ -169,6 +171,7 @@ function renderGuestBody() {
   else if (t === "backups") renderBackups(g);
   else if (t === "console") renderConsoleTab(g);
   else if (t === "ha") renderGuestHA(g);
+  else if (t === "remote") renderRemoteTab(g);
 }
 
 // ---- Übersicht
@@ -729,4 +732,24 @@ function renderGuestHA(g) {
     ${list.map(([c, k, l]) => `<tr><td>${esc(l)}</td><td class="mono">${c}.${o}_${k}</td></tr>`).join("")}</table></div>
     <p class="small muted">Beispiel Automation: <span class="mono">action: button.press · target: entity_id: button.${o}_neustart</span></p>`;
   $("#ha-en").onchange = (e) => act(() => apiPost("settings/entities", { vmid: g.vmid, enabled: e.target.checked }), e.target.checked ? "Entitäten werden angelegt" : "Entitäten werden entfernt");
+}
+
+// ---- Fernzugang (RDP/VNC/SSH direkt zum Gastsystem)
+async function renderRemoteTab(g) {
+  const body = $("#g-body");
+  body.innerHTML = `<div class="empty"><span class="spinner"></span></div>`;
+  let c;
+  try { c = await apiGet("remote", { ref: String(g.vmid) }); } catch (e) { body.innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; return; }
+  if (S.gtab !== "remote") return;
+  const open = Object.entries(c.ports || {}).filter(([, v]) => v).map(([k]) => k.toUpperCase());
+  body.innerHTML = `<p class="small muted">Direkter Zugriff auf das Betriebssystem in ${g.type === "qemu" ? "der VM" : "dem Container"} – wie ein Remotedesktop-Programm, aber im Browser.
+    Anders als die Proxmox-Konsole mit voller Auflösung, Zwischenablage und Ton. Im Gast muss der jeweilige Dienst laufen (Windows: Remotedesktop aktivieren; Linux: SSH- bzw. VNC-Server).</p>
+    <div class="row" style="margin:8px 0 14px">${g.status === "running" ? PROTOS.map(([p, l]) => `<button class="btn ${c.ports?.[p] ? "primary" : ""}" data-go="${p}">${icon("open")} ${l} öffnen</button>`).join("") : '<span class="muted">Gast ist ausgeschaltet.</span>'}
+      <span class="small muted">${open.length ? "Erreichbar: " + open.join(", ") : g.status === "running" ? "Noch kein offener RDP-/VNC-/SSH-Port gefunden" : ""}${(c.ips || []).length ? " · " + esc(c.ips[0]) : ""}</span></div>
+    <form id="rm-form" onsubmit="return false">${remoteFields(c, true)}<div class="actions"><button class="btn primary" id="rm-save">Speichern</button></div></form>`;
+  $$("[data-go]", body).forEach((b) => (b.onclick = () => openRemote(String(g.vmid), b.dataset.go, g.name)));
+  $("#rm-save").onclick = async () => {
+    const cfg = remoteCfgFrom(formData($("#rm-form")));
+    if (await act(() => apiPost("remote/save", { ref: String(g.vmid), cfg }), "Gespeichert")) renderRemoteTab(g);
+  };
 }

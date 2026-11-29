@@ -71,7 +71,7 @@ actions:
       entity_id: button.pvm_103_herunterfahren
 ```
 
-## Konsole und Shell
+## Proxmox-Konsole und Shell
 
 - **VMs**: Bildschirm per noVNC, mit Strg+Alt+Entf, Windows-Taste, F-Tasten, Vollbild. Das
   Tastaturlayout im Gast sollte zum eigenen passen (Optionen → Tastaturlayout, z. B. `de`).
@@ -92,7 +92,35 @@ den Befehl automatisch ein; die Fragen des Skripts beantwortet man im Terminal. 
 oder vom eigenen Rechner hochladen. Für Windows-VMs zusätzlich das VirtIO-Treiber-ISO laden:
 `https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso`
 
+## Fernzugang: RDP, VNC und SSH
+
+Neben der Proxmox-Konsole gibt es den direkten Zugang zum Betriebssystem im Gast – wie ein
+Remotedesktop-Programm, aber im Browser (Technik: Apache Guacamole, läuft in der App):
+
+- **RDP** für Windows (volle Auflösung, passt sich dem Fenster an, Zwischenablage, Ton)
+- **VNC** für Linux-Desktops, Macs, NAS-Systeme
+- **SSH** als Terminal
+
+Die App prüft jede Minute, welche dieser Ports in einer laufenden VM offen sind. Die passenden Knöpfe
+(**RDP**, **VNC**, **SSH**) erscheinen dann direkt auf der Kachel in der Übersicht – ein Klick öffnet
+das Fenster. Unter **VM → Fernzugang** lassen sich Adresse, Ports, Benutzer, Passwort, Tastaturlayout
+und der Standard-Zugang festlegen. Ohne gespeichertes Passwort fragt das Fenster beim Verbinden.
+
+Im Gast muss der Dienst aktiv sein: Windows → Einstellungen → System → Remotedesktop (Windows Pro/Server),
+Linux → `openssh-server` bzw. ein VNC-Server.
+
+## Externe Server
+
+Unter **Übersicht → Externe Server → Server hinzufügen** lassen sich Rechner außerhalb von Proxmox
+eintragen (PCs, NAS, andere Server). Sie erscheinen in der Übersicht mit der Kennzeichnung **extern** und bieten:
+
+- **Status** online/offline (Prüfung alle 30 Sekunden über die eingetragenen Ports)
+- **Wecken** per Wake-on-LAN (MAC-Adresse eintragen; im BIOS/Netzwerkkarte muss WOL aktiv sein)
+- **RDP, VNC, SSH** im Browser wie bei den VMs
+- In Home Assistant ein Gerät „<Name> (extern)“ mit **Online**-Sensor und Taste **Einschalten (Wake-on-LAN)**
+
+Herunterfahren externer Rechner ist (noch) nicht eingebaut.
+
 ## Noch nicht enthalten
 
-- Remotedesktop (RDP) im Browser – für Windows bitte vorerst die noVNC-Konsole nutzen
 - Firewall-, Benutzer- und Speicherverwaltung von Proxmox selbst (dafür weiter die Proxmox-Oberfläche)

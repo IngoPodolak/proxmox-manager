@@ -60,6 +60,7 @@ class State:
         self.ha_detect = "manuell" if self.ha_vmid else None
         self._prev = {}           # Zählerstände für Raten
         self._ips = {}            # key -> [ip]
+        self._ports = {}          # key -> {"rdp": bool, "vnc": bool}
         self._ips_time = 0
         self._node_detail_time = 0
         self._updates_time = 0
@@ -148,6 +149,7 @@ class State:
                 g["rates"] = rates
                 self._prev[key] = {"t": now, **{c: g[c] for c in rates}}
                 g["ips"] = self._ips.get(key, [])
+                g["ports"] = self._ports.get(key, {}) if g["status"] == "running" else {}
                 old = self.guests.get(key) or {}
                 g["qmpstatus"] = old.get("qmpstatus")
                 guests[key] = g
@@ -268,6 +270,25 @@ class State:
         for key, ips in out.items():
             if key in self.guests:
                 self.guests[key]["ips"] = ips
+        # RDP/VNC im Gast erreichbar? (für die Schnellzugriffe in der Übersicht)
+        from .remote import DEFAULT_PORT, probe  # noqa: PLC0415
+        ports = {}
+
+        async def check(key, g):
+            c = self.app.remote.cfg(g["vmid"])
+            host = (c.get("host") or "").strip() or (out.get(key) or [None])[0]
+            if not host:
+                return
+            res = {}
+            for proto in ("rdp", "vnc", "ssh"):
+                res[proto] = await probe(host, int(c.get(f"{proto}_port") or DEFAULT_PORT[proto]))
+            ports[key] = res
+        await asyncio.gather(*(check(k, g) for k, g in list(self.guests.items())
+                               if g["status"] == "running" and not g["template"]))
+        self._ports = ports
+        for key, p in ports.items():
+            if key in self.guests:
+                self.guests[key]["ports"] = p
 
     async def _detect_ha(self):
         macs, ips = await asyncio.get_running_loop().run_in_executor(None, own_addresses)
@@ -308,6 +329,7 @@ class State:
         for g in sorted(self.guests.values(), key=lambda x: x["vmid"]):
             d = dict(g)
             d["is_ha"] = self.is_ha(g)
+            d["remote"] = self.app.remote.summary(g["vmid"])
             guests.append(d)
         return {
             "error": self.error, "updated": self.updated, "version": self.version,

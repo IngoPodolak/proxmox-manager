@@ -252,6 +252,19 @@ class MqttBridge:
                 add("sensor", f"{so}_frei", f"Speicher {s['storage']} frei", dev,
                     round((s["maxdisk"] - s["disk"]) / 1e9, 2), **gb)
 
+        # ---- Externe Server
+        for e in self.app.external.public():
+            o = f"pvm_ext_{_slug(e['name'])}_{e['id']}"
+            dev = {"identifiers": [f"pvm_ext_{e['id']}"], "name": f"{e['name']} (extern)", "manufacturer": "Extern",
+                   "model": {"server": "Server", "pc": "PC", "nas": "NAS", "other": "Gerät"}.get(e.get("kind"), "Server"),
+                   "via_device": "pvm_main"}
+            add("binary_sensor", f"{o}_online", "Online", dev, "ON" if e.get("online") else "OFF",
+                device_class="connectivity", payload_on="ON", payload_off="OFF")
+            add("sensor", f"{o}_ip", "Adresse", dev, e["host"], icon="mdi:ip-network", entity_category="diagnostic")
+            if e.get("mac") and allow_actions:
+                button(f"{o}_wol", "Einschalten (Wake-on-LAN)", dev,
+                       lambda sid=e["id"]: self.app.external.wake({"id": sid}), icon="mdi:power")
+
         # ---- Gäste
         for g in st.guests.values():
             if g["template"] or g["vmid"] in hidden:

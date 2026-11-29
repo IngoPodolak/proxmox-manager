@@ -166,6 +166,23 @@ function openConsole(params, embed) {
   return url;
 }
 
+// Fernzugang (RDP/VNC/SSH direkt zum Gastsystem)
+const PROTOS = [["rdp", "RDP"], ["vnc", "VNC"], ["ssh", "SSH"]];
+function remoteProtos(item) {
+  // verfügbar, wenn eingerichtet oder der Port im Gast offen ist
+  const out = [];
+  for (const [p] of PROTOS) if (item.remote?.[p] || item.ports?.[p]) out.push(p);
+  const def = item.remote?.default;
+  if (def && out.includes(def)) out.sort((a, b) => (a === def ? -1 : b === def ? 1 : 0));
+  return out;
+}
+function remoteBtns(item, cls = "btn") {
+  return remoteProtos(item).map((p) => `<button class="${cls} rbtn" data-r="${p}" title="${p.toUpperCase()} öffnen">${p.toUpperCase()}</button>`).join("");
+}
+function openRemote(ref, proto, title) {
+  window.open("remote.html?" + new URLSearchParams({ ref, proto, title }), "pvm_r_" + ref + "_" + proto, "width=1280,height=840");
+}
+
 // ---------------------------------------------------------------- Navigation
 function showTab(tab, push = true) {
   S.tab = tab;
@@ -231,7 +248,7 @@ function guestTile(g) {
       : `<div class="small muted">${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"} · ${fmtBytes(g.maxmem)} RAM · ${fmtBytes(g.maxdisk)} Festplatte</div>`}
     <div class="row spread"><div class="small muted ellip">${run ? (g.ips?.length ? esc(g.ips[0]) : "") + (g.uptime ? (g.ips?.length ? " · " : "") + "seit " + fmtUptime(g.uptime) : "") : ""}</div>
       <div class="quick">${g.template ? "" : run
-        ? `<button class="btn icon ghost" title="Konsole" data-q="console">${icon("term")}</button><button class="btn icon ghost" title="Neustarten" data-q="reboot">${icon("restart")}</button><button class="btn icon ghost" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
+        ? `${remoteBtns(g, "btn ghost")}<button class="btn icon ghost" title="Proxmox-Konsole" data-q="console">${icon("term")}</button><button class="btn icon ghost" title="Neustarten" data-q="reboot">${icon("restart")}</button><button class="btn icon ghost" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
         : `<button class="btn icon ghost" title="Starten" data-q="start">${icon("play")}</button>`}</div></div>
     ${g.tags?.length ? `<div class="tags">${g.tags.map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}</div>` : ""}
   </div>`;
@@ -282,7 +299,11 @@ function renderOverview() {
       <button class="btn primary" id="ov-new">${icon("plus")} Neu anlegen</button>
     </div>
     ${gs.length ? `<div class="grid">${gs.map(guestTile).join("")}</div>` : `<div class="card empty">${ov.guests.length ? "Keine Treffer" : "Noch keine VMs oder Container"}</div>`}
-    ${tpl.length ? `<h3>Vorlagen</h3><div class="grid">${tpl.map(guestTile).join("")}</div>` : ""}`;
+    ${tpl.length ? `<h3>Vorlagen</h3><div class="grid">${tpl.map(guestTile).join("")}</div>` : ""}
+    <div class="row spread" style="margin-top:8px"><h3>Externe Server</h3><button class="btn" id="ext-add">${icon("plus")} Server hinzufügen</button></div>
+    ${(ov.external || []).filter((e) => !q || `${e.name} ${e.host}`.toLowerCase().includes(q)).length
+      ? `<div class="grid">${ov.external.filter((e) => !q || `${e.name} ${e.host}`.toLowerCase().includes(q)).map(extTile).join("")}</div>`
+      : `<div class="small muted">Rechner außerhalb von Proxmox (PCs, NAS, andere Server) hier eintragen – mit Status, Wake-on-LAN und RDP/VNC/SSH im Browser.</div>`}`;
   const s = $("#ov-search");
   if (focused) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
   s.oninput = () => { S.search = s.value; renderOverview(); };
@@ -292,6 +313,8 @@ function renderOverview() {
     const q2 = ev.target.closest("[data-q]");
     const g = guestByKey(t.dataset.key);
     if (!g) return;
+    const rb = ev.target.closest("[data-r]");
+    if (rb) { ev.stopPropagation(); return openRemote(String(g.vmid), rb.dataset.r, g.name); }
     if (q2) {
       ev.stopPropagation();
       if (q2.dataset.q === "console") openConsole({ type: g.type, vmid: g.vmid, kind: g.type === "lxc" ? "term" : "vnc", title: g.name });
@@ -301,6 +324,91 @@ function renderOverview() {
     openGuest(g.key);
   }));
   $$("[data-n]", el).forEach((b) => (b.onclick = () => nodeAction(b.dataset.node, b.dataset.n)));
+  $("#ext-add").onclick = () => extDialog();
+  $$(".guest[data-ext]", el).forEach((t) => (t.onclick = (ev) => {
+    const e = (S.ov.external || []).find((x) => x.id === t.dataset.ext);
+    if (!e) return;
+    const b = ev.target.closest("[data-r],[data-x]");
+    if (b?.dataset.r) return openRemote(e.key, b.dataset.r, e.name);
+    if (b?.dataset.x === "wake") return act(() => apiPost("external/wake", { id: e.id }), `Wake-on-LAN an ${e.name} gesendet`);
+    extDialog(e);
+  }));
+}
+
+const EXT_KINDS = { server: ["Server", "node"], pc: ["PC", "vm"], nas: ["NAS", "disk"], other: ["Gerät", "other"] };
+function extTile(e) {
+  const on = e.online;
+  const [kl, ic] = EXT_KINDS[e.kind] || EXT_KINDS.server;
+  return `<div class="guest ext" data-ext="${esc(e.id)}">
+    <div class="top"><div class="gicon extc">${icon(ic)}</div>
+      <div class="grow"><div class="name">${esc(e.name)}</div>
+        <div class="sub"><span class="dot ${on == null ? "unknown" : on ? "running" : "stopped"}"></span>${on == null ? "prüfe …" : on ? "online" : "offline"} · ${esc(kl)} <span class="badge ext">extern</span></div></div></div>
+    <div class="row spread"><div class="small muted ellip">${esc(e.host)}${e.since && on ? " · seit " + fmtUptime(Date.now() / 1000 - e.since) : ""}</div>
+      <div class="quick">${on ? remoteBtns(e, "btn ghost") : ""}${e.mac && !on ? `<button class="btn ghost" data-x="wake" title="Per Wake-on-LAN einschalten">${icon("power")} Wecken</button>` : ""}</div></div>
+    ${e.notes ? `<div class="small muted ellip">${esc(e.notes)}</div>` : ""}
+  </div>`;
+}
+
+async function extDialog(e) {
+  const isNew = !e;
+  e = e || { kind: "pc", rdp: true };
+  const r = await ask(`<h2>${isNew ? "Externen Server hinzufügen" : esc(e.name)}</h2>
+    <div class="fgrid">
+      <label class="field"><span>Name</span><input type="text" name="name" value="${esc(e.name || "")}" required placeholder="z. B. Büro-PC"></label>
+      <label class="field"><span>Art</span><select name="kind">${Object.entries(EXT_KINDS).map(([k, [l]]) => `<option value="${k}" ${k === e.kind ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field"><span>IP-Adresse oder Hostname</span><input type="text" name="host" value="${esc(e.host || "")}" required placeholder="192.168.0.50"></label>
+      <label class="field"><span>MAC-Adresse (für Wake-on-LAN)</span><input type="text" name="mac" value="${esc(e.mac || "")}" placeholder="AA:BB:CC:DD:EE:FF"></label></div>
+    <h3>Zugang</h3>
+    ${remoteFields(e)}
+    <details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">Erweitert</summary><div class="fgrid">
+      <label class="field"><span>Port für Online-Prüfung (optional)</span><input type="number" name="check_port" value="${esc(e.check_port || "")}" placeholder="automatisch"></label>
+      <label class="field"><span>Broadcast-Adresse für WOL</span><input type="text" name="broadcast" value="${esc(e.broadcast || "")}" placeholder="255.255.255.255"></label></div>
+      <label class="field"><span>Notiz</span><input type="text" name="notes" value="${esc(e.notes || "")}"></label></details>
+    <div class="actions">${isNew ? "" : `<button class="btn danger" value="delete" formnovalidate style="margin-right:auto">${icon("trash")} Entfernen</button>`}
+      <button class="btn" value="cancel" formnovalidate>Abbrechen</button><button class="btn primary" value="ok">Speichern</button></div>`, { wide: true });
+  if (!r) return;
+  if (r._btn === "delete") {
+    if (await confirmDlg("Server entfernen", `„${esc(e.name)}“ aus der Liste entfernen?`, "Entfernen", true))
+      act(() => apiPost("external/delete", { id: e.id }), "Entfernt");
+    return;
+  }
+  const cfg = remoteCfgFrom(r);
+  Object.assign(cfg, { name: r.name, kind: r.kind, host: r.host, mac: r.mac, check_port: r.check_port || null, broadcast: r.broadcast, notes: r.notes });
+  act(() => apiPost(isNew ? "external/add" : "external/update", isNew ? { cfg } : { id: e.id, cfg }), "Gespeichert");
+}
+
+// Formularfelder für RDP/VNC/SSH (für Gäste und externe Server)
+function remoteFields(c, withHost = false) {
+  const pw = (k, has) => `<input type="password" name="${k}" autocomplete="new-password" placeholder="${has ? "gespeichert – leer lassen zum Behalten" : "beim Verbinden fragen"}">${has ? `<label class="inline small"><input type="checkbox" name="clear_${k}"> gespeichertes löschen</label>` : ""}`;
+  return `${withHost ? `<label class="field"><span>Adresse (leer = IP vom Gast-Agent)</span><input type="text" name="host" value="${esc(c.host || "")}" placeholder="${esc((c.ips || [])[0] || "z. B. 192.168.0.50")}"></label>` : ""}
+    <div class="fgrid">
+      <div class="card" style="margin:0;padding:12px"><label class="inline"><input type="checkbox" name="rdp" ${c.rdp ? "checked" : ""}> <b>RDP</b> <span class="small muted">Windows-Remotedesktop</span></label>
+        <label class="field"><span>Port</span><input type="number" name="rdp_port" value="${esc(c.rdp_port || "")}" placeholder="3389"></label>
+        <label class="field"><span>Benutzer</span><input type="text" name="username" value="${esc(c.username || "")}" autocomplete="off"></label>
+        <label class="field"><span>Passwort</span>${pw("password", c.has_password)}</label>
+        <label class="field"><span>Domäne</span><input type="text" name="domain" value="${esc(c.domain || "")}"></label>
+        <label class="field"><span>Tastatur</span><select name="layout">${[["de", "Deutsch"], ["de-ch", "Schweiz"], ["en", "Englisch (US)"], ["en-gb", "Englisch (UK)"], ["fr", "Französisch"]].map(([k, l]) => `<option value="${k}" ${k === (c.layout || "de") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="field"><span>Sicherheit</span><select name="security">${[["any", "automatisch"], ["nla", "NLA"], ["tls", "TLS"], ["rdp", "RDP (alt)"]].map(([k, l]) => `<option value="${k}" ${k === (c.security || "any") ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+      <div class="card" style="margin:0;padding:12px"><label class="inline"><input type="checkbox" name="vnc" ${c.vnc ? "checked" : ""}> <b>VNC</b> <span class="small muted">Linux-Desktops, Macs, NAS</span></label>
+        <label class="field"><span>Port</span><input type="number" name="vnc_port" value="${esc(c.vnc_port || "")}" placeholder="5900"></label>
+        <label class="field"><span>Benutzer (selten nötig)</span><input type="text" name="vnc_username" value="${esc(c.vnc_username || "")}" autocomplete="off"></label>
+        <label class="field"><span>Passwort</span>${pw("vnc_password", c.has_vnc_password)}</label></div>
+      <div class="card" style="margin:0;padding:12px"><label class="inline"><input type="checkbox" name="ssh" ${c.ssh ? "checked" : ""}> <b>SSH</b> <span class="small muted">Terminal</span></label>
+        <label class="field"><span>Port</span><input type="number" name="ssh_port" value="${esc(c.ssh_port || "")}" placeholder="22"></label>
+        <label class="field"><span>Benutzer</span><input type="text" name="ssh_username" value="${esc(c.ssh_username || "")}" autocomplete="off"></label>
+        <label class="field"><span>Passwort</span>${pw("ssh_password", c.has_ssh_password)}</label>
+        <label class="field"><span>Privater Schlüssel (optional)</span><textarea name="ssh_key" rows="2" placeholder="${c.has_ssh_key ? "gespeichert – leer lassen zum Behalten" : "-----BEGIN OPENSSH PRIVATE KEY-----"}"></textarea></label></div>
+    </div>
+    <label class="field" style="max-width:260px"><span>Standard in der Übersicht</span><select name="default">${PROTOS.map(([k, l]) => `<option value="${k}" ${k === c.default ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <p class="small muted">Zugangsdaten werden nur in dieser App gespeichert (und in HA-Backups der App). Ohne gespeichertes Passwort fragt das Fenster beim Verbinden danach.</p>`;
+}
+function remoteCfgFrom(r) {
+  const cfg = {};
+  for (const k of ["rdp", "vnc", "ssh", "default", "username", "domain", "layout", "security", "vnc_username", "ssh_username"]) if (k in r) cfg[k] = r[k];
+  for (const k of ["rdp_port", "vnc_port", "ssh_port"]) if (k in r) cfg[k] = r[k] || null;
+  for (const k of ["password", "vnc_password", "ssh_password", "ssh_key"]) { if (r[k]) cfg[k] = r[k]; if (r["clear_" + k]) cfg["clear_" + k] = true; }
+  if ("host" in r) cfg.host = r.host;
+  return cfg;
 }
 
 async function nodeAction(node, what) {

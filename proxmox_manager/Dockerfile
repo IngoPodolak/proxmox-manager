@@ -1,23 +1,22 @@
 ARG BUILD_FROM
 FROM ${BUILD_FROM}
 
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-ENV DEBIAN_FRONTEND=noninteractive \
-    PYTHONUNBUFFERED=1
+USER root
+ENV PYTHONUNBUFFERED=1
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
+# Python für die App (guacd ist im Basis-Image bereits enthalten)
+RUN apk add --no-cache \
         python3 \
-        python3-aiohttp \
-        python3-yarl \
-        python3-paho-mqtt \
+        py3-aiohttp \
+        py3-yarl \
+        py3-paho-mqtt \
         ca-certificates \
         curl \
-    && rm -rf /var/lib/apt/lists/*
+        bash
 
 COPY rootfs /
 
-# xterm.js (Terminal im Browser) – noVNC liegt bereits im Repository
+# xterm.js (Terminal im Browser) – noVNC und Guacamole-Client liegen bereits im Repository
 ARG XTERM_VERSION=5.5.0
 ARG XTERM_FIT_VERSION=0.10.0
 RUN mkdir -p /tmp/x /opt/pvm/web/vendor/xterm \
@@ -26,6 +25,9 @@ RUN mkdir -p /tmp/x /opt/pvm/web/vendor/xterm \
     && rm -rf /tmp/x && mkdir -p /tmp/x \
     && curl -fsSL "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-${XTERM_FIT_VERSION}.tgz" | tar -xz -C /tmp/x \
     && cp /tmp/x/package/lib/addon-fit.js /opt/pvm/web/vendor/xterm/ \
-    && rm -rf /tmp/x
+    && rm -rf /tmp/x \
+    && chmod 755 /run.sh
 
-RUN chmod 755 /etc/services.d/pvm/run /etc/services.d/pvm/finish
+WORKDIR /opt/pvm
+ENTRYPOINT []
+CMD ["/run.sh"]

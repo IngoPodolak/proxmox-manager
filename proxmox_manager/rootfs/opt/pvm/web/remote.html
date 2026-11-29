@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernzugang</title>
+<link rel="stylesheet" href="console.css">
+<style>
+  #screen { overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  #disp { outline: none; }
+  #login { position: absolute; inset: 36px 0 0 0; display: grid; place-items: center; background: #111317; z-index: 4; }
+  #login[hidden] { display: none; }
+  #login form { background: #1c1f25; border: 1px solid #2c3038; border-radius: 12px; padding: 20px; width: min(380px, 92vw); display: grid; gap: 10px; }
+  #login h2 { margin: 0 0 4px; font-size: 16px; }
+  #login label { display: grid; gap: 4px; font-size: 12px; color: #9aa1ab; }
+  #login label.chk { display: flex; gap: 8px; align-items: center; color: #e8eaed; font-size: 13px; }
+  #login input[type=text], #login input[type=password] { font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 8px; border: 1px solid #3a3f48; background: #111317; color: #e8eaed; }
+  #login button { font: inherit; background: #e57000; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  #login .hint { font-size: 12px; color: #9aa1ab; }
+  #login .err { color: #ff8080; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <b id="title">Fernzugang</b>
+  <span id="st" class="st">Verbinde …</span>
+  <span class="sp"></span>
+  <button id="cad" title="Strg+Alt+Entf senden">Strg+Alt+Entf</button>
+  <button id="win" title="Windows-Taste">Win</button>
+  <button id="clip" title="Zwischenablage dieses Rechners an die Gegenstelle senden">Zwischenablage senden</button>
+  <button id="full" title="Vollbild">Vollbild</button>
+  <button id="re" title="Neu verbinden">Neu verbinden</button>
+</div>
+<div id="login" hidden><form id="lf" autocomplete="on"></form></div>
+<div id="screen"></div>
+<script src="vendor/guacamole/guacamole-common.js"></script>
+<script src="remote.js"></script>
+</body>
+</html>
