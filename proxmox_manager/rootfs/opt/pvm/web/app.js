@@ -134,7 +134,7 @@ async function haConfirm(g, what, extra = "") {
     <input type="text" name="name" required autocomplete="off" style="width:100%" placeholder="${esc(g.name)}">
     ${btns(what + " – wirklich", "danger solid")}`);
   if (!b) return null;
-  if (b.name.trim() !== g.name) { toast("Name stimmt nicht überein – abgebrochen"); return null; }
+  if (b.name.trim().toLowerCase() !== g.name.toLowerCase()) { toast(`Name stimmt nicht überein (erwartet: ${g.name}) – abgebrochen`, 7000); return null; }
   return { confirm_ha: true, confirm_name: g.name };
 }
 

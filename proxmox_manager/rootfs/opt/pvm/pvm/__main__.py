@@ -19,7 +19,7 @@ from .external import External
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -150,13 +150,17 @@ def build_web(app):
                                  headers={"Cache-Control": "no-store"})
 
     async def call(fn, *args):
+        what = (args[0] if args and isinstance(args[0], str) else getattr(fn, "__name__", ""))
         try:
             return jresp(await fn(*args))
         except PveError as e:
+            log.warning("Aktion %s abgelehnt: %s", what, e)
             return jresp({"error": str(e)}, e.status)
         except KeyError as e:
+            log.warning("Aktion %s: nicht gefunden: %s", what, e)
             return jresp({"error": f"Nicht gefunden: {e}"}, 404)
         except (ValueError, TypeError) as e:
+            log.warning("Aktion %s: ungültige Eingabe: %s", what, e)
             return jresp({"error": str(e)}, 400)
         except Exception as e:  # noqa: BLE001
             log.exception("API-Fehler")

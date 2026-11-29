@@ -35,7 +35,7 @@ class Actions:
         """Schutz der eigenen HA-VM: verlangt doppelte Bestätigung."""
         if not self.state.is_ha(g):
             return
-        if body.get("confirm_ha") is True and str(body.get("confirm_name", "")).strip() == g["name"]:
+        if body.get("confirm_ha") is True and str(body.get("confirm_name", "")).strip().lower() == g["name"].lower():
             log.warning("Geschützte HA-VM %s: %s (bestätigt)", g["vmid"], what)
             return
         raise PveError(f"„{g['name']}“ ist die VM, in der dieses Home Assistant läuft. "
@@ -60,6 +60,9 @@ class Actions:
             data = {"forceStop": 1, "timeout": int(body.get("force_after"))}
         if action == "suspend" and g["type"] == "qemu" and body.get("todisk"):
             data = {"todisk": 1}
+        log.info("%s: %s (%s %s)", {"start": "Starten", "shutdown": "Herunterfahren", "reboot": "Neustart",
+                                    "stop": "Ausschalten", "reset": "Zurücksetzen", "suspend": "Pausieren",
+                                    "resume": "Fortsetzen"}.get(action, action), g["name"], g["type"], g["vmid"])
         upid = await self.pve.post(f"{base}/status/{action}", data)
         return await self._task(g["node"], upid)
 

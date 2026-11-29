@@ -1,5 +1,5 @@
 name: Proxmox Manager
-version: "0.3.3"
+version: "0.3.4"
 slug: proxmox_manager
 description: >-
   Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
