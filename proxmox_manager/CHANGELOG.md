@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.4
+- Versionsanzeige im Protokoll korrigiert
+
 ## 0.5.3
 - Fertige Images von ghcr.io: Installation und Updates dauern nur noch Sekunden statt Minuten
 

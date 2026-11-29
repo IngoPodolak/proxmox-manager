@@ -32,6 +32,8 @@ jobs:
         run: |
           VERSION=$(grep -E '^version:' proxmox_manager/config.yaml | sed -E 's/version:[[:space:]]*"?([^"]+)"?/\1/')
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          grep -q "^VERSION = \"$VERSION\"" proxmox_manager/rootfs/opt/pvm/pvm/__main__.py \
+            || { echo "VERSION in __main__.py passt nicht zu config.yaml ($VERSION)"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/$OWNER/${{ matrix.arch }}-proxmox-manager" >> "$GITHUB_OUTPUT"
 
