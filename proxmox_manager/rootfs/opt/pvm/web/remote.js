@@ -36,7 +36,7 @@
         ${fields.includes("username") ? `<label>Benutzername<input type="text" name="username" value="${esc(user || "")}" autocomplete="username" required></label>` : ""}
         ${fields.includes("password") ? `<label>Passwort<input type="password" name="password" autocomplete="current-password"></label>` : ""}
         ${fields.includes("domain") ? `<label>Domäne (optional)<input type="text" name="domain" value="${esc(cfg.domain || "")}"></label>` : ""}
-        <label class="chk"><input type="checkbox" name="save" checked> Zugangsdaten in der App speichern</label>
+        <label class="chk"><input type="checkbox" name="save" checked> Zugangsdaten speichern (in der secrets.yaml)</label>
         <button type="submit">Verbinden</button>`;
       $("#login").hidden = false;
       const f = $("#lf");

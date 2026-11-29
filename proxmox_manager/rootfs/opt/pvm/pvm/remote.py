@@ -14,6 +14,7 @@ import time
 import aiohttp
 from aiohttp import web
 
+from . import secrets
 from .pve import PveError
 
 log = logging.getLogger("pvm")
@@ -98,10 +99,20 @@ class Remote:
 
     def public_cfg(self, vmid):
         c = self.cfg(vmid)
-        out = {k: v for k, v in c.items() if k not in ("password", "vnc_password")}
-        out["has_password"] = bool(c.get("password"))
-        out["has_vnc_password"] = bool(c.get("vnc_password"))
+        out = {k: v for k, v in c.items() if k not in self.SECRETS}
+        for k in self.SECRETS:
+            out["has_" + k] = bool(c.get(k))
+            out["secret_" + k] = secrets.ref_name(c[k]) if secrets.is_ref(c.get(k)) else None
         return out
+
+    def secret(self, c, k):
+        """Zugangsdaten lesen – aus der secrets.yaml, falls dort abgelegt."""
+        return secrets.resolve(c.get(k) or "")
+
+    def secret_name(self, ref, k, label=""):
+        field = {"password": "rdp_password"}.get(k, k)
+        base = str(ref).replace("ext:", "ext_")
+        return f"pvm_{secrets.slug(base + ('_' + label if label else ''))}_{field}"
 
     def summary(self, vmid):
         c = self.cfg(vmid)
@@ -126,16 +137,57 @@ class Remote:
               "security", "layout", "ignore_cert", "vnc_username", "ssh_username", "audio", "wallpaper")
     SECRETS = ("password", "vnc_password", "ssh_password", "ssh_key")
 
-    def merge(self, cur, new):
+    def merge(self, cur, new, ref=None, label=""):
         for k in self.FIELDS:
             if k in new:
                 cur[k] = new[k]
         for k in self.SECRETS:
-            if new.get(k):
-                cur[k] = new[k]
             if new.get(f"clear_{k}"):
-                cur.pop(k, None)
+                old = cur.pop(k, None)
+                if secrets.is_ref(old):
+                    secrets.delete_secret(secrets.ref_name(old))
+            if new.get(k):
+                cur[k] = self.store_secret(new[k], ref, k, label)
         return cur
+
+    def store_secret(self, value, ref, k, label=""):
+        """Passwort in die secrets.yaml schreiben und nur den Verweis zurückgeben."""
+        value = str(value)
+        if secrets.is_ref(value):
+            return value.strip()                  # eigener Verweis auf vorhandenen Eintrag
+        if ref is None or not secrets.available():
+            log.warning("secrets.yaml nicht erreichbar – Zugangsdaten werden in der App gespeichert")
+            return value
+        try:
+            return secrets.set_secret(self.secret_name(ref, k, label), value)
+        except Exception as err:  # noqa: BLE001
+            log.warning("secrets.yaml konnte nicht geschrieben werden (%s) – Speicherung in der App", err)
+            return value
+
+    def migrate(self):
+        """Bisher in der App gespeicherte Passwörter in die secrets.yaml verschieben."""
+        if not secrets.available():
+            return
+        changed = 0
+        with self.app.settings.lock:
+            for ref, c in list(self._all().items()):
+                label = ""
+                try:
+                    label = self.app.state.find_vmid(int(ref))["name"]
+                except Exception:  # noqa: BLE001
+                    pass
+                for k in self.SECRETS:
+                    if c.get(k) and not secrets.is_ref(c[k]):
+                        c[k] = self.store_secret(c[k], ref, k, label)
+                        changed += 1
+            for e in self.app.settings.data.get("external") or []:
+                for k in self.SECRETS:
+                    if e.get(k) and not secrets.is_ref(e[k]):
+                        e[k] = self.store_secret(e[k], f"ext:{e['id']}", k, e.get("name", ""))
+                        changed += 1
+            if changed:
+                self.app.settings.save()
+                log.info("%d Zugangsdaten in die secrets.yaml verschoben", changed)
 
     async def save(self, body):
         ref = self.key(body.get("ref") or body["vmid"])
@@ -143,8 +195,9 @@ class Remote:
         if ref.startswith("ext:"):
             return await self.app.external.update(ref[4:], new)
         self.app.state.find_vmid(int(ref))
+        label = self.app.state.find_vmid(int(ref))["name"]
         with self.app.settings.lock:
-            self._all()[ref] = self.merge(self._all().get(ref) or {}, new)
+            self._all()[ref] = self.merge(self._all().get(ref) or {}, new, ref, label)
             self.app.settings.save()
         return {"ok": True}
 
@@ -176,7 +229,7 @@ class Remote:
             params = {
                 "hostname": host, "port": str(port),
                 "username": body.get("username") or c.get("username") or "",
-                "password": body.get("password") or c.get("password") or "",
+                "password": body.get("password") or self.secret(c, "password"),
                 "domain": body.get("domain") if body.get("domain") is not None else (c.get("domain") or ""),
                 "security": c.get("security") or "any",
                 "ignore-cert": "true" if c.get("ignore_cert", True) else "false",
@@ -193,8 +246,8 @@ class Remote:
             params = {
                 "hostname": host, "port": str(port),
                 "username": body.get("username") or c.get("ssh_username") or "",
-                "password": body.get("password") or c.get("ssh_password") or "",
-                "private-key": c.get("ssh_key") or "",
+                "password": body.get("password") or self.secret(c, "ssh_password"),
+                "private-key": self.secret(c, "ssh_key"),
                 "font-size": "12", "color-scheme": "gray-black", "terminal-type": "xterm-256color",
                 "scrollback": "2000", "timezone": "Europe/Berlin",
             }
@@ -202,7 +255,7 @@ class Remote:
             params = {
                 "hostname": host, "port": str(port),
                 "username": c.get("vnc_username") or "",
-                "password": body.get("password") or c.get("vnc_password") or "",
+                "password": body.get("password") or self.secret(c, "vnc_password"),
                 "autoretry": "3",
                 "color-depth": "24",
             }

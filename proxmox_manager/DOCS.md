@@ -17,8 +17,29 @@
 | PCI-Durchreichung | ✓ | eingeschränkt |
 
 Empfehlung: `root@pam` mit Passwort. Zwei-Faktor-Anmeldung wird nicht unterstützt.
-Das Passwort liegt nur in der App-Konfiguration (wie bei anderen Add-ons) und verlässt Home Assistant nur
-in Richtung Proxmox.
+
+### Zugangsdaten in der secrets.yaml
+
+Statt des Passworts kann in der Konfiguration ein Verweis auf die `secrets.yaml` von Home Assistant
+stehen – **mit Anführungszeichen**:
+
+```yaml
+password: "!secret proxmox_password"
+```
+
+und in `/homeassistant/secrets.yaml`:
+
+```yaml
+proxmox_password: "mein-passwort"
+```
+
+Das geht auch für `token_secret`, `username`, `token_id` und `host`.
+
+Zugangsdaten für **RDP, VNC und SSH** (je VM bzw. externem Server) legt die App automatisch in der
+`secrets.yaml` ab – als Einträge `pvm_…` unter der Überschrift „Proxmox Manager (automatisch verwaltet)“.
+Die App merkt sich nur den Verweis. Eigene Einträge der Datei bleiben unverändert. In die Passwortfelder
+kann man auch selbst `!secret mein_eintrag` schreiben, um einen vorhandenen Eintrag zu nutzen.
+Bereits in der App gespeicherte Passwörter (Version 0.2.0) werden beim Start automatisch dorthin verschoben.
 
 **API-Token anlegen** (falls gewünscht): Proxmox → Rechenzentrum → Berechtigungen → API-Token →
 Hinzufügen, Benutzer `root@pam`, Token-ID z. B. `homeassistant`, Haken „Privilege Separation“ entfernen.

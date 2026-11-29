@@ -379,7 +379,12 @@ async function extDialog(e) {
 
 // Formularfelder für RDP/VNC/SSH (für Gäste und externe Server)
 function remoteFields(c, withHost = false) {
-  const pw = (k, has) => `<input type="password" name="${k}" autocomplete="new-password" placeholder="${has ? "gespeichert – leer lassen zum Behalten" : "beim Verbinden fragen"}">${has ? `<label class="inline small"><input type="checkbox" name="clear_${k}"> gespeichertes löschen</label>` : ""}`;
+  const pw = (k, has) => {
+    const sec = c["secret_" + k];
+    return `<input type="password" name="${k}" autocomplete="new-password" placeholder="${has ? "gespeichert – leer lassen zum Behalten" : "beim Verbinden fragen"}">
+      ${sec ? `<small class="mono">secrets.yaml: ${esc(sec)}</small>` : has ? `<small>in der App gespeichert</small>` : ""}
+      ${has ? `<label class="inline small"><input type="checkbox" name="clear_${k}"> gespeichertes löschen</label>` : ""}`;
+  };
   return `${withHost ? `<label class="field"><span>Adresse (leer = IP vom Gast-Agent)</span><input type="text" name="host" value="${esc(c.host || "")}" placeholder="${esc((c.ips || [])[0] || "z. B. 192.168.0.50")}"></label>` : ""}
     <div class="fgrid">
       <div class="card" style="margin:0;padding:12px"><label class="inline"><input type="checkbox" name="rdp" ${c.rdp ? "checked" : ""}> <b>RDP</b> <span class="small muted">Windows-Remotedesktop</span></label>
@@ -400,7 +405,8 @@ function remoteFields(c, withHost = false) {
         <label class="field"><span>Privater Schlüssel (optional)</span><textarea name="ssh_key" rows="2" placeholder="${c.has_ssh_key ? "gespeichert – leer lassen zum Behalten" : "-----BEGIN OPENSSH PRIVATE KEY-----"}"></textarea></label></div>
     </div>
     <label class="field" style="max-width:260px"><span>Standard in der Übersicht</span><select name="default">${PROTOS.map(([k, l]) => `<option value="${k}" ${k === c.default ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <p class="small muted">Zugangsdaten werden nur in dieser App gespeichert (und in HA-Backups der App). Ohne gespeichertes Passwort fragt das Fenster beim Verbinden danach.</p>`;
+    <p class="small muted">Passwörter und Schlüssel landen in der <span class="mono">secrets.yaml</span> von Home Assistant (Einträge <span class="mono">pvm_…</span>), die App merkt sich nur den Verweis.
+    Statt eines Passworts kann auch ein vorhandener Eintrag angegeben werden: <span class="mono">!secret mein_eintrag</span>. Ohne gespeichertes Passwort fragt das Fenster beim Verbinden.</p>`;
 }
 function remoteCfgFrom(r) {
   const cfg = {};

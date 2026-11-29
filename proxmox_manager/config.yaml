@@ -1,5 +1,5 @@
 name: Proxmox Manager
-version: "0.2.0"
+version: "0.3.0"
 slug: proxmox_manager
 description: >-
   Proxmox VE aus Home Assistant verwalten: VMs und Container steuern, anlegen,
@@ -23,6 +23,9 @@ hassio_api: true
 hassio_role: default
 services:
   - mqtt:want
+# Zugangsdaten für RDP/VNC/SSH werden in der secrets.yaml von Home Assistant abgelegt
+map:
+  - homeassistant_config:rw
 options:
   host: ""
   port: 8006

@@ -19,7 +19,7 @@ from .external import External
 from .scripts import Scripts
 from .state import State
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -224,6 +224,11 @@ async def main_async():
     if not app.pve.configured:
         log.warning("Proxmox ist noch nicht eingerichtet – bitte in der App-Konfiguration Host und Zugangsdaten "
                     "eintragen und die App neu starten.")
+    try:
+        await app.state.poll()
+    except Exception as err:  # noqa: BLE001
+        log.debug("Erste Abfrage: %s", err)
+    await loop.run_in_executor(None, app.remote.migrate)
     poller = asyncio.ensure_future(app.state.loop())
     ext_loop = asyncio.ensure_future(app.external.loop())
     app.bg(app.scripts.ensure())

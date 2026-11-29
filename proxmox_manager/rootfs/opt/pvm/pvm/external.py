@@ -11,6 +11,7 @@ import secrets
 import socket
 import time
 
+from . import secrets
 from .pve import PveError
 from .remote import DEFAULT_PORT, PROTOS, probe
 
@@ -46,6 +47,7 @@ class External:
             d = {k: v for k, v in e.items() if k not in self.app.remote.SECRETS}
             for k in self.app.remote.SECRETS:
                 d["has_" + k] = bool(e.get(k))
+                d["secret_" + k] = secrets.ref_name(e[k]) if secrets.is_ref(e.get(k)) else None
             st = self.status.get(e["id"]) or {}
             d.update(online=st.get("online"), ports=st.get("ports") or {}, since=st.get("since"),
                      remote={p: bool(e.get(p)) for p in PROTOS}, key=f"ext:{e['id']}")
@@ -72,8 +74,8 @@ class External:
         e = {"id": secrets.token_hex(4), "name": cfg.get("name"), "host": cfg.get("host"), "mac": cfg.get("mac") or "",
              "kind": cfg.get("kind") or "server", "notes": cfg.get("notes") or "", "check_port": cfg.get("check_port"),
              "broadcast": cfg.get("broadcast") or ""}
-        self.app.remote.merge(e, cfg)
         self._validate(e)
+        self.app.remote.merge(e, cfg, f"ext:{e['id']}", e["name"])
         with self.app.settings.lock:
             self._list().append(e)
             self.app.settings.save()
@@ -89,8 +91,8 @@ class External:
             for k in ("name", "host", "mac", "kind", "notes", "check_port", "broadcast"):
                 if k in cfg:
                     new[k] = cfg[k]
-            self.app.remote.merge(new, cfg)
             self._validate(new)
+            self.app.remote.merge(new, cfg, f"ext:{sid}", new["name"])
             e.clear()
             e.update(new)
             self.app.settings.save()
@@ -101,6 +103,11 @@ class External:
         sid = body["id"]
         with self.app.settings.lock:
             lst = self._list()
+            for e in lst:
+                if e["id"] == sid:
+                    for k in self.app.remote.SECRETS:
+                        if secrets.is_ref(e.get(k)):
+                            secrets.delete_secret(secrets.ref_name(e[k]))
             lst[:] = [e for e in lst if e["id"] != sid]
             self.app.settings.save()
         self.status.pop(sid, None)

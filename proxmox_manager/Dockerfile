@@ -1,4 +1,4 @@
-ARG BUILD_FROM
+ARG BUILD_FROM=guacamole/guacd:1.6.0
 FROM ${BUILD_FROM}
 
 USER root

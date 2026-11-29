@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.3.0
+- Zugangsdaten für RDP/VNC/SSH liegen jetzt in der `secrets.yaml` von Home Assistant (Einträge `pvm_…`),
+  vorhandene werden automatisch dorthin verschoben; eigene Verweise `!secret name` möglich
+- `!secret` in der App-Konfiguration (Proxmox-Passwort, Token) wird zusätzlich von der App aufgelöst
+
 ## 0.2.0
 - Fernzugang per **RDP, VNC und SSH** im Browser (Apache Guacamole) – Schnellzugriff direkt auf den Kacheln
   der Übersicht, automatische Erkennung offener Ports, Zugangsdaten je VM speicherbar

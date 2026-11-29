@@ -41,7 +41,12 @@ def load_options():
         pass
     except Exception as err:  # noqa: BLE001
         log.warning("options.json nicht lesbar: %s", err)
-    opts["extra_hosts"] = [h.strip() for h in (opts.get("extra_hosts") or []) if str(h).strip()]
+    # „!secret name“ selbst auflösen (falls der Supervisor es nicht schon getan hat)
+    from . import secrets  # noqa: PLC0415
+    for k in ("host", "username", "password", "token_id", "token_secret"):
+        if secrets.is_ref(opts.get(k)):
+            opts[k] = secrets.resolve(opts[k])
+    opts["extra_hosts"] = [secrets.resolve(h).strip() for h in (opts.get("extra_hosts") or []) if str(h).strip()]
     opts["poll_seconds"] = max(5, int(opts.get("poll_seconds") or 10))
     return opts
 
