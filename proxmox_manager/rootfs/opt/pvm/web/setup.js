@@ -24,17 +24,18 @@ async function renderSetup(full) {
     <div class="wiz-sec"><h3><span class="su-num">1</span> Adresse des Proxmox-Servers</h3>
       <div class="fgrid">
         <label class="field"><span>IP-Adresse oder Hostname</span><input type="text" name="host" required value="${esc(f.host || "")}" placeholder="z. B. 192.168.0.2"></label>
-        <label class="field"><span>Weitere Knoten (Cluster, optional)</span><input type="text" name="extra" value="${esc((i.extra_hosts || []).join(", "))}" placeholder="durch Komma getrennt"></label></div>
+        <label class="field"><span>Weitere Knoten (Cluster, optional)</span><input type="text" name="extra" value="${esc(f.extra ?? (i.extra_hosts || []).join(", "))}" placeholder="durch Komma getrennt"></label></div>
       <small class="muted">Dieselbe Adresse wie im Browser für die Proxmox-Weboberfläche, ohne <span class="mono">https://</span>. Port 8006 wird automatisch ergänzt.</small></div>
     <div class="wiz-sec"><h3><span class="su-num">2</span> Anmeldung</h3>
       <div class="seg" id="su-method"><button type="button" data-m="password" class="${SU.method === "password" ? "active" : ""}">Benutzer + Passwort (empfohlen)</button><button type="button" data-m="token" class="${SU.method === "token" ? "active" : ""}">API-Token</button></div>
       ${SU.method === "password" ? `<div class="fgrid">
         <label class="field"><span>Benutzer</span><input type="text" name="username" value="${esc(f.username || "root@pam")}" required></label>
-        <label class="field"><span>Passwort</span><input type="password" name="password" autocomplete="new-password" ${keep ? `placeholder="gespeichert – leer lassen zum Behalten"` : "required"}></label></div>
+        <label class="field"><span>Passwort</span><input type="password" name="password" autocomplete="new-password" ${keep ? `placeholder="•••••••• gespeichert"` : "required"}></label></div>
+        ${keep ? `<small class="muted">Passwortfeld leer lassen, um das gespeicherte Passwort zu behalten.</small><br>` : ""}
         <small class="muted">Mit <span class="mono">root@pam</span> funktioniert alles – auch Host-Shell, Community Scripts, Temperaturen und Container-Updates. Zwei-Faktor-Anmeldung wird nicht unterstützt.</small>`
       : `<div class="fgrid">
         <label class="field"><span>Token-ID</span><input type="text" name="token_id" value="${esc(f.token_id || "")}" required placeholder="root@pam!homeassistant"></label>
-        <label class="field"><span>Token-Geheimnis</span><input type="password" name="token_secret" autocomplete="new-password" ${keep ? `placeholder="gespeichert – leer lassen zum Behalten"` : "required"} placeholder="xxxxxxxx-xxxx-…"></label></div>
+        <label class="field"><span>Token-Geheimnis</span><input type="password" name="token_secret" autocomplete="new-password" placeholder="${keep ? "•••••••• gespeichert" : "xxxxxxxx-xxxx-…"}" ${keep ? "" : "required"}></label></div>
         <small class="muted">Anlegen in Proxmox unter <i>Rechenzentrum → Berechtigungen → API-Token</i>, „Privilegtrennung“ ausschalten. Ohne Host-Shell, Community Scripts und Temperaturen.</small>`}
       <p class="small muted" style="margin-bottom:0">${i.secrets_available ? `Passwort bzw. Token landen in der <span class="mono">secrets.yaml</span> von Home Assistant – in der App-Konfiguration steht nur <span class="mono">!secret ${SU.method === "password" ? "pvm_proxmox_password" : "pvm_proxmox_token"}</span>.` : "Die secrets.yaml ist nicht erreichbar – die Zugangsdaten werden in der App-Konfiguration gespeichert."}</p></div>
     <div class="wiz-sec"><h3><span class="su-num">3</span> Testen und speichern</h3>
@@ -42,10 +43,21 @@ async function renderSetup(full) {
       <div class="row" style="margin-top:10px"><button class="btn" type="submit" value="test" ${SU.busy ? "disabled" : ""}>${SU.busy === "test" ? '<span class="spinner"></span>' : icon("restart")} Verbindung testen</button>
         ${t?.ok ? `<button class="btn primary" type="submit" value="save" ${SU.busy ? "disabled" : ""}>${SU.busy === "save" ? '<span class="spinner"></span>' : icon("play")} Speichern und App neu starten</button>` : ""}</div></div>
     </form></div>`;
+  // eingegebenes Passwort/Token beim Neuzeichnen behalten (nur im Speicher der Seite)
+  const fm = $("#su-form");
+  if (fm.password && SU.form.password) fm.password.value = SU.form.password;
+  if (fm.token_secret && SU.form.token_secret) fm.token_secret.value = SU.form.token_secret;
   $$("#su-method button").forEach((b) => (b.onclick = () => { setupKeep(); SU.method = b.dataset.m; SU.test = null; renderSetup(); }));
   const c = $("#su-cancel"); if (c) c.onclick = () => showTab("ha");
   const form = $("#su-form");
-  form.oninput = () => { if (SU.test) { setupKeep(); SU.test = null; renderSetup(); } };
+  form.oninput = (ev) => {
+    if (!SU.test) return;
+    // nach einer Änderung muss neu getestet werden; Eingabefeld behält den Fokus
+    const name = ev.target.name, pos = ev.target.selectionStart;
+    setupKeep(); SU.test = null; renderSetup();
+    const el = name && $("#su-form")[name];
+    if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* egal */ } }
+  };
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const what = ev.submitter?.value || "test";
@@ -53,7 +65,7 @@ async function renderSetup(full) {
     SU.busy = what; renderSetup();
     try {
       if (what === "test") SU.test = await apiPost("setup/test", body);
-      else { await apiPost("setup/save", { ...body, pin: !!$("#su-pin")?.checked }); SU.info.job = { state: "running", step: "secrets" }; }
+      else { await apiPost("setup/save", { ...body, pin: !!$("#su-pin")?.checked }); SU.info.job = { state: "running", step: "secrets" }; SU.form.password = SU.form.token_secret = ""; }
     } catch (e) { SU.test = { ok: false, error: e.message }; }
     SU.busy = false;
     renderSetup();
@@ -64,7 +76,7 @@ function setupKeep() {
   const form = $("#su-form");
   if (!form) return {};
   const d = formData(form);
-  Object.assign(SU.form, { host: d.host, username: d.username, token_id: d.token_id, extra: d.extra });
+  Object.assign(SU.form, { host: d.host, username: d.username, token_id: d.token_id, extra: d.extra, password: d.password, token_secret: d.token_secret });
   return { host: d.host, auth_method: SU.method, username: d.username, password: d.password, token_id: d.token_id, token_secret: d.token_secret,
     extra_hosts: String(d.extra || "").split(/[,\s]+/).filter(Boolean) };
 }

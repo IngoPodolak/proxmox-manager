@@ -25,7 +25,7 @@ from .scripts import Scripts
 from .state import State
 from .setup import Setup
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 

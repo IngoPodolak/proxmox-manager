@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.2
+- Assistent: eingegebenes Passwort ging nach „Verbindung testen“ verloren (dann wäre beim Speichern das alte geblieben); Hinweis im Passwortfeld nicht mehr abgeschnitten
+- SSH: keine Fehlermeldung mehr im Protokoll beim Beenden der App
+
 ## 0.6.1
 - Hinweis „Passwort in secrets.yaml verschieben“ erschien fälschlich, obwohl schon !secret eingetragen war
 

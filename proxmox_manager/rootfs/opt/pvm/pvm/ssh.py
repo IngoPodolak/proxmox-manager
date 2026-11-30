@@ -42,13 +42,15 @@ def _run(host, port, user, password, key, command, timeout):
             open(KNOWN_HOSTS, "a").close()
         client.load_host_keys(KNOWN_HOSTS)
     client.set_missing_host_key_policy(paramiko.AutoAddPolicy())   # erster Kontakt: merken
+    streams = ()
     try:
         client.connect(host, port=int(port or 22), username=user, password=password or None,
                        pkey=_load_key(key) if key else None, timeout=10, banner_timeout=10, auth_timeout=10,
                        look_for_keys=False, allow_agent=False)
         with _lock:
             client.save_host_keys(KNOWN_HOSTS)
-        _, out, err = client.exec_command(command, timeout=timeout)
+        streams = client.exec_command(command, timeout=timeout)
+        _, out, err = streams
         o = out.read().decode("utf-8", "replace")
         e = err.read().decode("utf-8", "replace")
         code = out.channel.recv_exit_status()
@@ -61,6 +63,12 @@ def _run(host, port, user, password, key, command, timeout):
     except Exception as err:  # noqa: BLE001
         raise SshError(f"SSH zu {host}: {err}") from err
     finally:
+        # Datenströme vor der Verbindung schließen – sonst meldet paramiko beim Aufräumen einen Fehler
+        for st in streams:
+            try:
+                st.close()
+            except Exception:  # noqa: BLE001
+                pass
         client.close()
 
 

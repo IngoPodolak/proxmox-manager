@@ -831,5 +831,7 @@
  "Fehler melden": "Report a bug",
  "Kopiert": "Copied",
  "Kopieren nicht möglich – bitte markieren und kopieren": "Copying not possible – please select and copy",
- "von": "of"
+ "von": "of",
+ "•••••••• gespeichert": "•••••••• saved",
+ "Passwortfeld leer lassen, um das gespeicherte Passwort zu behalten.": "Leave the password field empty to keep the saved password."
 }
