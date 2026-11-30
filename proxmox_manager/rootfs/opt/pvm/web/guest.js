@@ -74,7 +74,7 @@ function renderGuestHead(g) {
       <button class="btn" data-a="shutdown">${icon("power")} Herunterfahren</button>
       <button class="btn icon" data-a="more" title="Weitere Aktionen">${icon("more")}</button>`;
   else actions = `<button class="btn primary" data-a="start">${icon("play")} Starten</button><button class="btn icon" data-a="more" title="Weitere Aktionen">${icon("more")}</button>`;
-  $("#g-head").innerHTML = `<div class="dhead"><div class="bc-ico lg${run ? "" : " off"}" style="--c:${gColor(g)}">${icon(ic)}<i class="st ${esc(paused ? "paused" : g.status)}"></i></div>
+  $("#g-head").innerHTML = `<div class="dhead"><div class="bc-ico lg${run ? "" : " off"}" style="--c:${gColor(g, S.detail?.config?.ostype)}">${gSvg(g, S.detail?.config?.ostype)}<i class="st ${esc(paused ? "paused" : g.status)}"></i></div>
     <div><div class="title">${esc(g.name)}</div>
       <div class="row small muted">${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(paused ? "pausiert" : stLabel(g.status))}
         · ${isQ ? "VM" : "Container"} ${g.vmid} · Knoten ${esc(g.node)}
@@ -193,7 +193,7 @@ function renderSummaryLive(g) {
   const cur = S.detail.current || {};
   const run = g.status === "running";
   const os = g.type === "qemu" ? (OSTYPES[cfg.ostype] || cfg.ostype || "–") : (cfg.ostype || "–");
-  const C = gColor(g);
+  const C = "var(--accent)";
   el.innerHTML = [
     ["power", "Status", esc(stLabel(g.status)) + (cur.ha?.managed ? " · HA" : ""), null, run ? "var(--ok)" : "var(--muted)"],
     ["cpu", "CPU", run ? fmtPct(g.cpu * 100) + ` <small class="muted">von ${g.maxcpu}</small>` : `${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"}`, run ? g.cpu : null, C],

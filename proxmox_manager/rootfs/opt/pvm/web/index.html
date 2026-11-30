@@ -11,7 +11,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m0 10h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2m1-6.5v1h2v-1zm0 10v1h2v-1zM9 6.5v1h2v-1zm0 10v1h2v-1z"/></svg></span> Proxmox Manager</div>
+  <div class="brand"><span class="logo" id="brand-logo"></span> Proxmox Manager</div>
   <nav>
     <button data-tab="overview" class="active">Übersicht</button>
     <button data-tab="create">Neu anlegen</button>
@@ -39,6 +39,7 @@
 </main>
 <dialog id="dlg"><form method="dialog" id="dlg-body"></form></dialog>
 <div id="toast"></div>
+<script src="logos.js"></script>
 <script src="app.js"></script>
 <script src="guest.js"></script>
 <script src="create.js"></script>

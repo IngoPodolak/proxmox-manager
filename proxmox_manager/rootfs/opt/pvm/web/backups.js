@@ -36,7 +36,7 @@ async function renderBackupsTab(full) {
         ${tile("backup", "Noch nie gesichert", String(neverN), null, neverN ? "var(--bad)" : "var(--muted)")}
         ${tile("disk", "Platz aller Backups", fmtBytes(total), null, "var(--accent)")}</div>
       <div class="bc-cols">${ov.guests.map((g) => { const gg = gk(g.vmid) || g; return `<div class="bc-row">
-        <div class="bc-ico" style="--c:${gColor(gg)};width:34px;height:34px">${icon(gg.is_ha ? "ha" : g.type === "qemu" ? "vm" : "lxc")}</div>
+        <div class="bc-ico" style="--c:${gColor(gg)};width:34px;height:34px">${gSvg(gg)}</div>
         <div class="grow"><div class="ln"><b>${esc(g.name)} <span class="muted small">${g.vmid}</span></b>${ageBadge(g.age_days)}</div>
           <div class="small muted">${g.last ? fmtTime(g.last) + " · " + fmtBytes(g.size) + " · " + esc(g.storage || "") + ` · ${g.count}×` : "noch kein Backup vorhanden"}</div></div>
         <button class="btn icon" data-now="${g.vmid}" title="Jetzt sichern" style="background:var(--card)">${icon("backup")}</button></div>`; }).join("")}</div></div>

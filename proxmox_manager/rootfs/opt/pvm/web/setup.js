@@ -107,7 +107,7 @@ async function renderSetupProgress() {
     try {
       const i = await apiGet("setup/info");
       if (i.job?.state === "error") { SU.info = i; SU.test = { ok: false, error: i.job.error }; return renderSetup(); }
-      if (SU.info.job?.state === "done" && i.job?.state === "idle") { location.hash = "overview"; return location.reload(); }
+      if (SU.info.job?.state === "done" && i.job?.state === "idle") { try { sessionStorage.setItem("pvm_setup_done", "1"); } catch (e) { /* egal */ } location.hash = "overview"; return location.reload(); }
       SU.info = i;
     } catch (e) { SU.info.job = { state: "done", step: "restart" }; }   // App startet gerade neu
     if (S.tab === "setup") renderSetupProgress();

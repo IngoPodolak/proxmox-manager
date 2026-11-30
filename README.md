@@ -89,4 +89,5 @@ Details: [DOCS.md](proxmox_manager/DOCS.md)
 
 ## Lizenz / License
 
-MIT. Enthält / includes: noVNC (MPL-2.0), Apache Guacamole client (Apache-2.0), xterm.js (MIT, downloaded at build time).
+MIT. Enthält / includes: noVNC (MPL-2.0), Apache Guacamole client (Apache-2.0), xterm.js (MIT, downloaded at build time),
+logos from Simple Icons (CC0) and Material Design Icons (Apache-2.0). All trademarks belong to their owners.

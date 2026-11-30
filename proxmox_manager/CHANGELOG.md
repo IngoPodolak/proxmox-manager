@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.7.0
+- **Logos** statt Standard-Symbolen: Windows, Home Assistant, Ubuntu, Debian, Pi-hole, Docker, Plex, Synology u. v. m.
+  (erkannt aus Name, Tags oder Betriebssystem); Proxmox-Logo für den Server
+- **Sanfte Bewegung**: Karten blenden beim Reiterwechsel ein, Kacheln heben sich beim Überfahren, Dialoge ploppen auf,
+  laufende Gäste pulsieren leicht – aus bei „Bewegung reduzieren“
+- **Konsole, Shell und Fernzugang** im Bubble-Card-Stil
+- Handy: Werte in den Kacheln werden nicht mehr abgeschnitten
+- Assistent: nach dem Speichern kurze Erfolgsmeldung
+
 ## 0.6.2
 - Assistent: eingegebenes Passwort ging nach „Verbindung testen“ verloren (dann wäre beim Speichern das alte geblieben); Hinweis im Passwortfeld nicht mehr abgeschnitten
 - SSH: keine Fehlermeldung mehr im Protokoll beim Beenden der App

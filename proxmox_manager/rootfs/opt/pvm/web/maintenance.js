@@ -26,7 +26,7 @@ async function renderMaintenance(full) {
   el.innerHTML = `
     ${ov.nodes.map((n) => {
       const d = hw.nodes[n.name] || {};
-      return `<div class="card"><div class="bc-head"><div class="bc-ico lg" style="--c:var(--c-node)">${icon("node")}</div><div class="grow"><h2>${esc(n.name)} – Hardware</h2><div class="bc-sub">${esc(n.cpumodel || "")}</div></div>
+      return `<div class="card"><div class="bc-head"><div class="bc-ico lg" style="--c:var(--c-node)">${logoSvg("proxmox")}</div><div class="grow"><h2>${esc(n.name)} – Hardware</h2><div class="bc-sub">${esc(n.cpumodel || "")}</div></div>
         <button class="btn" data-hwref>${icon("restart")} Neu einlesen</button></div>
         ${!hw.ssh_possible ? `<div class="banner" style="margin:10px 0">Temperaturen und Container-Updates brauchen die Anmeldung mit Benutzer und Passwort (SSH zum Host).</div>` : ""}
         ${d.ssh_error ? `<div class="banner warn" style="margin:10px 0">${esc(d.ssh_error)} <button class="btn" data-forget="${esc(n.name)}">Gemerkten SSH-Schlüssel zurücksetzen</button></div>` : ""}
@@ -59,7 +59,7 @@ async function renderMaintenance(full) {
         const n = hw.ct_updates[g.vmid];
         const cs = (g.tags || []).some((t) => /community-script/i.test(t));
         const run = g.status === "running";
-        return `<div class="bc-row"><div class="bc-ico${run ? "" : " off"}" style="--c:var(--c-lxc);width:36px;height:36px">${icon("lxc")}<i class="st ${esc(g.status)}"></i></div>
+        return `<div class="bc-row"><div class="bc-ico${run ? "" : " off"}" style="--c:${gColor(g)};width:36px;height:36px">${gSvg(g)}<i class="st ${esc(g.status)}"></i></div>
           <div class="grow"><div class="ln"><b>${esc(g.name)} <span class="muted small">${g.vmid}</span>${cs ? ' <span class="badge tag">Community Script</span>' : ""}</b>
             ${!run ? '<span class="badge">aus</span>' : n == null ? "" : n < 0 ? '<span class="badge">unbekannt</span>' : n ? `<span class="badge warn">${n} Updates</span>` : '<span class="badge ok">aktuell</span>'}</div></div>
           ${run ? `<button class="btn" style="background:var(--card)" data-ctup="${g.vmid}" data-node="${esc(g.node)}">Pakete aktualisieren</button>${cs ? `<button class="btn" style="background:var(--card)" data-ctapp="${g.vmid}" data-node="${esc(g.node)}">App aktualisieren</button>` : ""}` : ""}</div>`;

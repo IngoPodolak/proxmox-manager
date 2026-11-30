@@ -211,3 +211,42 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .grid.fit { grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); }
 .wiz-sec button.btn:not(.primary):not(.danger), .setup .seg { background: var(--card); }
 .setup .seg button:not(.active) { background: transparent; }
+
+/* ---------- Logos */
+.bc-ico svg.logo { width: 20px; height: 20px; }
+.bc-ico.lg svg.logo { width: 26px; height: 26px; }
+html[data-theme=dark] .bc-ico { color: color-mix(in srgb, var(--c, var(--accent)) 82%, #fff); }
+.bc-ico.off { --c: var(--muted) !important; }
+.bc-ico.off svg { opacity: .75; }
+
+/* ---------- Bewegung (sanft; abgeschaltet bei „Bewegung reduzieren“) */
+@media (prefers-reduced-motion: no-preference) {
+  button, .btn, nav button, .pills button, .seg button, .subtabs button, .guest, .bc-row, .bc-tile, .hw .hrow, .script {
+    transition: background-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+  .guest:hover, .script:hover { transform: translateY(-2px); box-shadow: 0 8px 22px #0005; }
+  html[data-theme=light] .guest:hover, html[data-theme=light] .script:hover { box-shadow: 0 8px 22px #0001; }
+  button.btn:active:not(:disabled), nav button:active, .pills button:active, .seg button:active { transform: scale(.95); }
+  .bc-tile .fill, .gbar > i, .bc-bar > i, .mbar > div { transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes pvmUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  section.enter > .card, section.enter > .grid > *, section.enter > .grid.fit > *, section.enter .bc-tile, section.enter .bc-row {
+    animation: pvmUp .42s cubic-bezier(.2, .8, .2, 1) both; }
+  section.enter > .grid > :nth-child(2) { animation-delay: .04s; } section.enter > .grid > :nth-child(3) { animation-delay: .08s; }
+  section.enter > .grid > :nth-child(4) { animation-delay: .12s; } section.enter > .grid > :nth-child(5) { animation-delay: .16s; }
+  section.enter > .grid > :nth-child(n+6) { animation-delay: .2s; }
+  section.enter .bc-tile:nth-child(2) { animation-delay: .05s; } section.enter .bc-tile:nth-child(3) { animation-delay: .1s; }
+  section.enter .bc-tile:nth-child(4) { animation-delay: .15s; } section.enter .bc-tile:nth-child(n+5) { animation-delay: .2s; }
+  @keyframes pvmPop { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes pvmFade { from { opacity: 0; } to { opacity: 1; } }
+  dialog[open] { animation: pvmPop .22s cubic-bezier(.2, .8, .2, 1); }
+  dialog[open]::backdrop { animation: pvmFade .22s ease; }
+  #toast { transition: opacity .2s, transform .25s cubic-bezier(.2, .8, .2, 1); transform: translate(-50%, 12px); }
+  #toast.show { transform: translate(-50%, 0); }
+  .bc-ico .st.running { animation: pvmPulse 2.4s ease-in-out infinite; }
+  @keyframes pvmPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 0%, transparent); } }
+}
+@media (max-width: 760px) {
+  .bc-tile { padding: 9px 10px; gap: 8px; }
+  .bc-tile b { font-size: 15px; }
+  .bc-tile b small, .bc-tile b .muted { font-size: 11px !important; }
+  .bc-tile .bc-ico { width: 28px; height: 28px; }
+}

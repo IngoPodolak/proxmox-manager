@@ -210,6 +210,8 @@ function showTab(tab, push = true) {
   S.tab = tab;
   $$("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab || (tab === "guest" && b.dataset.tab === "overview")));
   $$("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + tab));
+  const sec = $("#tab-" + tab);
+  if (sec) { sec.classList.remove("enter"); void sec.offsetWidth; sec.classList.add("enter"); clearTimeout(sec._enter); sec._enter = setTimeout(() => sec.classList.remove("enter"), 900); }
   if (push) location.hash = tab === "guest" ? `guest/${S.guestKey}` : tab;
   render(true);
 }
@@ -271,7 +273,41 @@ function renderBanner() {
   if (b.innerHTML !== html) b.innerHTML = html;
 }
 
-function gColor(g) { return g.is_ha ? "var(--c-ha)" : g.type === "qemu" ? "var(--c-vm)" : "var(--c-lxc)"; }
+// Logo je Gast: aus Name, Tags und (falls bekannt) Betriebssystem
+const LOGO_WORDS = [
+  ["homeassistant", /home.?assistant|\bhaos\b|hassio/], ["windows", /(^|[^a-z])win(dows)?(\d|\b|-|_)/], ["umbrel", /umbrel/],
+  ["pihole", /pi.?hole/], ["cloudflare", /cloudflare/], ["docker", /docker/], ["plex", /\bplex/], ["jellyfin", /jellyfin/],
+  ["immich", /immich/], ["nextcloud", /nextcloud/], ["truenas", /truenas/], ["openmediavault", /openmediavault|\bomv\b/],
+  ["synology", /synology|\bdsm\b|xpenology/], ["pfsense", /pfsense/], ["opnsense", /opnsense/], ["adguard", /adguard/],
+  ["wireguard", /wireguard/], ["tailscale", /tailscale/], ["portainer", /portainer/], ["grafana", /grafana/], ["influxdb", /influx/],
+  ["mosquitto", /mosquitto|\bmqtt\b/], ["nginx", /nginx/], ["frigate", /frigate/], ["paperless", /paperless/],
+  ["vaultwarden", /vaultwarden|bitwarden/], ["gitea", /gitea|forgejo/], ["homarr", /homarr/], ["uptimekuma", /uptime|kuma/],
+  ["ubuntu", /ubuntu/], ["debian", /debian/], ["alpine", /alpine/], ["arch", /archlinux|\barch\b/], ["fedora", /fedora/],
+  ["kali", /kali/], ["mint", /\bmint\b|linuxmint/], ["opensuse", /suse/], ["rocky", /rocky/], ["centos", /centos/], ["freebsd", /freebsd/],
+];
+const OSTYPE_LOGO = { ubuntu: "ubuntu", debian: "debian", alpine: "alpine", archlinux: "arch", fedora: "fedora", centos: "centos", opensuse: "opensuse" };
+function guestLogo(g, ostype) {
+  if (typeof LOGOS === "undefined") return null;
+  if (g.is_ha) return "homeassistant";
+  const txt = `${g.name || ""} ${(g.tags || []).join(" ")}`.toLowerCase();
+  for (const [k, re] of LOGO_WORDS) if (re.test(txt)) return k;
+  const os = String(ostype || g.ostype || "");
+  if (os.startsWith("win")) return "windows";
+  return OSTYPE_LOGO[os] || null;
+}
+function logoSvg(k) {
+  const l = LOGOS[k];
+  return `<svg viewBox="${l.vb || "0 0 24 24"}" class="logo"><path fill="currentColor" d="${l.d}"/></svg>`;
+}
+function gSvg(g, ostype) {
+  const k = guestLogo(g, ostype);
+  return k ? logoSvg(k) : icon(g.is_ha ? "ha" : g.type === "qemu" ? "vm" : "lxc");
+}
+function gColor(g, ostype) {
+  const k = guestLogo(g, ostype);
+  if (k) return LOGOS[k].c;
+  return g.is_ha ? "var(--c-ha)" : g.type === "qemu" ? "var(--c-vm)" : "var(--c-lxc)";
+}
 function gbar(label, frac, txt, c) {
   const pct = Math.max(0, Math.min(100, (frac || 0) * 100));
   return `<div class="gbar" style="--c:${pct > 90 ? "var(--bad)" : pct > 75 ? "var(--warn)" : c}"><i style="width:${pct.toFixed(1)}%"></i><span>${label}</span><b>${txt}</b></div>`;
@@ -283,14 +319,14 @@ function guestTile(g) {
   const c = gColor(g);
   const upd = S.ov.ct_updates?.[g.vmid] > 0, idle = S.ov.idle?.[g.vmid];
   return `<div class="guest${g.template ? " tpl" : ""}" data-key="${esc(g.key)}">
-    <div class="top"><div class="bc-ico${run ? "" : " off"}" style="--c:${c}">${icon(ic)}<i class="st ${esc(g.status)}"></i></div>
+    <div class="top"><div class="bc-ico${run ? "" : " off"}" style="--c:${c}">${gSvg(g)}<i class="st ${esc(g.status)}"></i></div>
       <div class="grow"><div class="name" title="${esc(g.name)}">${esc(g.name)}</div>
         <div class="sub">${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(stLabel(g.status))}
         · ${g.type === "qemu" ? "VM" : "CT"} ${g.vmid}${S.ov.nodes.length > 1 ? " · " + esc(g.node) : ""}${run && g.ips?.length ? " · " + esc(g.ips[0]) : ""}</div></div>
       <div class="quick">${g.template ? "" : run
         ? `${remoteBtns(g, "btn")}<button class="btn" title="Proxmox-Konsole" data-q="console">${icon("term")}</button><button class="btn" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
         : `<button class="btn" title="Starten" data-q="start" style="color:var(--ok)">${icon("play")}</button>`}</div></div>
-    ${run ? `<div class="gbars">${gbar("CPU", g.cpu, fmtPct(g.cpu * 100), c)}${gbar("RAM", g.maxmem ? g.mem / g.maxmem : 0, fmtBytes(g.mem), c)}</div>`
+    ${run ? `<div class="gbars">${gbar("CPU", g.cpu, fmtPct(g.cpu * 100), "var(--accent)")}${gbar("RAM", g.maxmem ? g.mem / g.maxmem : 0, fmtBytes(g.mem), "var(--accent)")}</div>`
       : `<div class="ginfo">${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"} · ${fmtBytes(g.maxmem)} RAM · ${fmtBytes(g.maxdisk)}${g.template ? " · Vorlage" : ""}</div>`}
     ${g.is_ha || g.tags?.length || upd || idle || g.lock ? `<div class="tags">${g.is_ha ? '<span class="badge ha">dieses HA · geschützt</span>' : ""}${(g.tags || []).filter((t) => !(g.is_ha && t === "ha")).map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}
       ${upd ? `<span class="badge warn" title="Paket-Updates im Container">${S.ov.ct_updates[g.vmid]} Updates</span>` : ""}
@@ -311,7 +347,7 @@ function nodeCard(n) {
   const t = S.ov.hw?.[n.name]?.cpu_temp;
   const pc = (f) => (f > .9 ? "var(--bad)" : f > .75 ? "var(--warn)" : "var(--accent)");
   return `<div class="card node-card">
-    <div class="bc-head"><div class="bc-ico lg" style="--c:var(--c-node)">${icon("node")}<i class="st ${esc(n.status)}"></i></div>
+    <div class="bc-head"><div class="bc-ico lg" style="--c:var(--c-node)">${typeof LOGOS !== "undefined" ? logoSvg("proxmox") : icon("node")}<i class="st ${esc(n.status)}"></i></div>
       <div class="grow"><h2>${esc(n.name)}</h2>
         <div class="bc-sub">${esc(stLabel(n.status))}${n.uptime ? " seit " + fmtUptime(n.uptime) : ""} · ${esc(n.cpumodel || "")}${n.pveversion ? " · " + esc(n.pveversion.replace("pve-manager/", "PVE ").replace(/\/.*/, "")) : ""}</div></div>
       <div class="row">${n.updates ? `<button class="btn" data-n="updates" data-node="${esc(n.name)}"><span class="badge warn">${n.updates}</span> Updates</button>` : ""}
@@ -398,8 +434,9 @@ const EXT_KINDS = { server: ["Server", "node"], pc: ["PC", "vm"], nas: ["NAS", "
 function extTile(e) {
   const on = e.online;
   const [kl, ic] = EXT_KINDS[e.kind] || EXT_KINDS.server;
+  const lk = guestLogo({ name: e.name, tags: [e.notes || "", e.os || ""] });
   return `<div class="guest ext" data-ext="${esc(e.id)}">
-    <div class="top"><div class="bc-ico${on ? "" : " off"}" style="--c:var(--c-ext)">${icon(ic)}<i class="st ${on == null ? "unknown" : on ? "running" : "stopped"}"></i></div>
+    <div class="top"><div class="bc-ico${on ? "" : " off"}" style="--c:${lk ? LOGOS[lk].c : "var(--c-ext)"}">${lk ? logoSvg(lk) : icon(ic)}<i class="st ${on == null ? "unknown" : on ? "running" : "stopped"}"></i></div>
       <div class="grow"><div class="name">${esc(e.name)}</div>
         <div class="sub">${on == null ? "prüfe …" : on ? "Online" : "Offline"} · ${esc(kl)} · ${esc(e.host)}</div></div>
       <div class="quick">${on ? remoteBtns(e, "btn") : ""}${on && e.ssh_username && (e.has_ssh_password || e.has_ssh_key) ? `<button class="btn" data-x="shutdown" title="Herunterfahren (SSH)">${icon("power")}</button>` : ""}${e.mac && !on ? `<button class="btn wake" data-x="wake" title="Per Wake-on-LAN einschalten">${icon("power")} Wecken</button>` : ""}</div></div>
@@ -546,7 +583,9 @@ function lineChart(points, series, opts = {}) {
 // ---------------------------------------------------------------- Start
 // erst starten, wenn alle Skripte (guest.js, create.js …) geladen sind
 window.addEventListener("DOMContentLoaded", () => {
+  const bl = $("#brand-logo"); if (bl && typeof LOGOS !== "undefined") bl.innerHTML = logoSvg("proxmox");
   fromHash();
   refresh();
+  try { if (sessionStorage.getItem("pvm_setup_done")) { sessionStorage.removeItem("pvm_setup_done"); setTimeout(() => toast("Einrichtung gespeichert – App neu gestartet und verbunden"), 600); } } catch (e) { /* egal */ }
   S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 });

@@ -9,15 +9,17 @@
 <style>
   #screen { overflow: hidden; display: flex; align-items: center; justify-content: center; }
   #disp { outline: none; }
-  #login { position: absolute; inset: 36px 0 0 0; display: grid; place-items: center; background: #111317; z-index: 4; }
+  #login { position: absolute; inset: 48px 0 0 0; display: grid; place-items: center; background: #111317; z-index: 4; }
   #login[hidden] { display: none; }
-  #login form { background: #1c1f25; border: 1px solid #2c3038; border-radius: 12px; padding: 20px; width: min(380px, 92vw); display: grid; gap: 10px; }
-  #login h2 { margin: 0 0 4px; font-size: 16px; }
-  #login label { display: grid; gap: 4px; font-size: 12px; color: #9aa1ab; }
-  #login label.chk { display: flex; gap: 8px; align-items: center; color: #e8eaed; font-size: 13px; }
-  #login input[type=text], #login input[type=password] { font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 8px; border: 1px solid #3a3f48; background: #111317; color: #e8eaed; }
-  #login button { font: inherit; background: #e57000; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
-  #login .hint { font-size: 12px; color: #9aa1ab; }
+  #login form { background: #1c1e23; border-radius: 26px; padding: 22px; width: min(380px, 92vw); display: grid; gap: 12px; }
+  #login h2 { margin: 0 0 2px; font-size: 17px; font-weight: 500; }
+  #login label { display: grid; gap: 4px; font-size: 12px; color: #9a9ea8; font-weight: 500; }
+  #login label.chk { display: flex; gap: 8px; align-items: center; color: #e9eaee; font-size: 13px; background: #272a31; border-radius: 16px; padding: 10px 12px; }
+  #login input[type=text], #login input[type=password] { font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 16px; border: 0; background: #272a31; color: #e9eaee; outline: none; }
+  #login input:focus { box-shadow: 0 0 0 2px #3d9df3; }
+  #login input[type=checkbox] { accent-color: #3d9df3; width: 17px; height: 17px; }
+  #login button { font: inherit; font-weight: 500; background: #3d9df3; color: #fff; border: 0; border-radius: 18px; padding: 10px 14px; cursor: pointer; }
+  #login .hint { font-size: 12px; color: #9a9ea8; }
   #login .err { color: #ff8080; font-size: 13px; }
 </style>
 </head>

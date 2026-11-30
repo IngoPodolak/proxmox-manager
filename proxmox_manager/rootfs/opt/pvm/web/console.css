@@ -1,16 +1,23 @@
-html, body { margin: 0; height: 100%; background: #000; color: #e8eaed; font: 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-#bar { display: flex; gap: 6px; align-items: center; padding: 5px 8px; background: #1c1f25; border-bottom: 1px solid #2c3038; height: 36px; box-sizing: border-box; }
-#bar b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+/* Konsole, Terminal und Fernzugang – im Bubble-Card-Stil, immer dunkel */
+html, body { margin: 0; height: 100%; background: #000; color: #e9eaee; font: 13px Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+#bar { display: flex; gap: 6px; align-items: center; padding: 0 10px; background: #111317; height: 48px; box-sizing: border-box; }
+#bar b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; font-weight: 500; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+#bar b::before { content: ""; width: 30px; height: 30px; border-radius: 50%; flex: none;
+  background: #3d9df333 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233d9df3' d='M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z'/%3E%3C/svg%3E") center / 16px no-repeat; }
 #bar .sp { flex: 1; }
-#bar button, #menu button { font: inherit; background: #2c3038; color: #e8eaed; border: 1px solid #3a3f48; border-radius: 6px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
-#bar button:hover, #menu button:hover { border-color: #e57000; }
-#bar button.on { background: #e57000; border-color: #e57000; }
-.st { color: #9aa1ab; font-size: 12px; }
-.st.ok { color: #2e9d57; } .st.bad { color: #d64545; }
-#menu { position: absolute; right: 8px; top: 38px; background: #1c1f25; border: 1px solid #2c3038; border-radius: 8px; padding: 6px; display: grid; gap: 4px; z-index: 5; }
+#bar button, #menu button { font: inherit; font-weight: 500; background: #272a31; color: #e9eaee; border: 0; border-radius: 16px; padding: 0 12px; height: 32px; cursor: pointer; white-space: nowrap;
+  transition: background-color .15s, transform .15s; }
+#bar button:hover, #menu button:hover { background: #31353d; }
+#bar button:active, #menu button:active { transform: scale(.95); }
+#bar button.on { background: #3d9df3; color: #fff; }
+.st { color: #9a9ea8; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; background: #1c1e23; border-radius: 12px; padding: 4px 10px; }
+.st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #9a9ea8; }
+.st.ok { color: #2fb380; } .st.ok::before { background: #2fb380; }
+.st.bad { color: #e5484d; } .st.bad::before { background: #e5484d; }
+#menu { position: absolute; right: 10px; top: 52px; background: #1c1e23; border-radius: 20px; padding: 8px; display: grid; gap: 6px; z-index: 5; box-shadow: 0 12px 30px #0008; }
 #menu[hidden] { display: none; }
-#screen { position: absolute; top: 36px; left: 0; right: 0; bottom: 0; }
-#screen.term { padding: 4px; box-sizing: border-box; }
-.msg { color: #9aa1ab; padding: 40px; text-align: center; }
-.msg button { margin-top: 12px; font: inherit; background: #e57000; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
-@media (max-width: 600px) { #keys, #scale { display: none; } }
+#screen { position: absolute; top: 48px; left: 0; right: 0; bottom: 0; }
+#screen.term { padding: 6px; box-sizing: border-box; background: #111317; }
+.msg { color: #9a9ea8; padding: 40px; text-align: center; }
+.msg button { margin-top: 12px; font: inherit; font-weight: 500; background: #3d9df3; color: #fff; border: 0; border-radius: 18px; padding: 8px 18px; cursor: pointer; }
+@media (max-width: 600px) { #keys, #scale { display: none; } #bar { gap: 4px; padding: 0 6px; } #bar button { padding: 0 9px; } }
