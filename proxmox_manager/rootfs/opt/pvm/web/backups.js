@@ -20,24 +20,36 @@ async function renderBackupsTab(full) {
   catch (e) { el.innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; return; }
   const names = Object.fromEntries((S.ov?.guests || []).map((g) => [String(g.vmid), g.name]));
   const pbs = (S.ov?.storages || []).filter((s) => s.type === "pbs");
+  const gk = (vmid) => (S.ov.guests || []).find((x) => x.vmid === vmid);
+  const okN = ov.guests.filter((g) => g.age_days != null && g.age_days <= 2).length;
+  const oldN = ov.guests.filter((g) => g.age_days != null && g.age_days > 2).length;
+  const neverN = ov.guests.filter((g) => g.age_days == null).length;
+  const total = ov.guests.reduce((a, g) => a + (g.size || 0), 0);
+  const humanSched = (j) => { const p = parseSchedule(j.schedule || j.starttime); const d = DOW.filter(([k]) => p.days.includes(k)).map(([, l]) => l);
+    return `${d.length && d.length < 7 ? d.join(", ") : "täglich"} um ${p.time}`; };
   el.innerHTML = `
-    <div class="card"><div class="row spread"><h2 style="margin:0">Letztes Backup je VM/Container</h2>
-      <div class="row small muted">${ov.checked ? "Stand " + fmtTime(ov.checked) : ""}<button class="btn" id="bk-rescan">${icon("restart")} Neu prüfen</button></div></div>
-      <div class="table-wrap"><table><tr><th>ID</th><th>Name</th><th>Letztes Backup</th><th></th><th>Größe</th><th>Speicher</th><th>Anzahl</th><th></th></tr>
-      ${ov.guests.map((g) => `<tr><td>${g.vmid}</td><td>${esc(g.name)}</td><td class="small">${g.last ? fmtTime(g.last) : "–"}</td><td>${ageBadge(g.age_days)}</td>
-        <td>${g.size ? fmtBytes(g.size) : ""}</td><td>${esc(g.storage || "")}</td><td>${g.count || ""}</td>
-        <td class="num"><button class="btn" data-now="${g.vmid}">${icon("backup")} Jetzt sichern</button></td></tr>`).join("")}</table></div></div>
+    <div class="card"><div class="bc-head"><div class="bc-ico" style="--c:var(--ok)">${icon("backup")}</div>
+      <div class="grow"><h2>Backups</h2><div class="bc-sub">${ov.checked ? "Stand " + fmtTime(ov.checked) : ""}</div></div>
+      <button class="btn" id="bk-rescan">${icon("restart")} Neu prüfen</button></div>
+      <div class="bc-tiles">${tile("backup", "Aktuell gesichert", `${okN} <small class="muted">von ${ov.guests.length}</small>`, ov.guests.length ? okN / ov.guests.length : 0, "var(--ok)")}
+        ${tile("backup", "Älter als 2 Tage", String(oldN), null, oldN ? "var(--warn)" : "var(--muted)")}
+        ${tile("backup", "Noch nie gesichert", String(neverN), null, neverN ? "var(--bad)" : "var(--muted)")}
+        ${tile("disk", "Platz aller Backups", fmtBytes(total), null, "var(--accent)")}</div>
+      <div class="bc-cols">${ov.guests.map((g) => { const gg = gk(g.vmid) || g; return `<div class="bc-row">
+        <div class="bc-ico" style="--c:${gColor(gg)};width:34px;height:34px">${icon(gg.is_ha ? "ha" : g.type === "qemu" ? "vm" : "lxc")}</div>
+        <div class="grow"><div class="ln"><b>${esc(g.name)} <span class="muted small">${g.vmid}</span></b>${ageBadge(g.age_days)}</div>
+          <div class="small muted">${g.last ? fmtTime(g.last) + " · " + fmtBytes(g.size) + " · " + esc(g.storage || "") + ` · ${g.count}×` : "noch kein Backup vorhanden"}</div></div>
+        <button class="btn icon" data-now="${g.vmid}" title="Jetzt sichern" style="background:var(--card)">${icon("backup")}</button></div>`; }).join("")}</div></div>
 
-    <div class="card"><div class="row spread"><h2 style="margin:0">Zeitpläne</h2><button class="btn primary" id="job-new">${icon("plus")} Zeitplan anlegen</button></div>
-      <p class="small muted">Die Zeitpläne laufen in Proxmox selbst – also auch, wenn Home Assistant gerade nicht läuft.</p>
-      ${jobs.length ? `<div class="table-wrap"><table><tr><th>Aktiv</th><th>Wann</th><th>Was</th><th>Speicher</th><th>Aufbewahren</th><th>Notiz</th><th></th></tr>
-      ${jobs.map((j) => `<tr><td>${j.enabled === 0 ? '<span class="badge">aus</span>' : '<span class="badge ok">aktiv</span>'}</td><td class="mono">${esc(j.schedule || j.starttime || "")}</td>
-        <td class="small">${j.all ? "alle" + (j.exclude ? ` außer ${esc(j.exclude)}` : "") : esc(String(j.vmid || "").split(",").map((x) => names[x] ? `${names[x]} (${x})` : x).join(", "))}</td>
-        <td>${esc(j.storage || "")}</td><td class="small mono">${esc(j["prune-backups"] || "Speicher-Standard")}</td><td class="small">${esc(j.comment || "")}</td>
-        <td class="num"><button class="btn" data-run="${esc(j.id)}" title="Jetzt ausführen">${icon("play")}</button> <button class="btn" data-edit="${esc(j.id)}">${icon("edit")}</button> <button class="btn danger icon" data-del="${esc(j.id)}">${icon("trash")}</button></td></tr>`).join("")}</table></div>`
+    <div class="card"><div class="bc-head"><div class="bc-ico">${icon("backup")}</div><div class="grow"><h2>Zeitpläne</h2>
+      <div class="bc-sub">laufen in Proxmox selbst – auch wenn Home Assistant gerade nicht läuft</div></div>
+      <button class="btn primary" id="job-new">${icon("plus")} Zeitplan anlegen</button></div>
+      ${jobs.length ? jobs.map((j) => `<div class="bc-row"><div class="grow"><div class="ln"><b>${esc(humanSched(j))}${j.comment ? ` <span class="muted small">· ${esc(j.comment)}</span>` : ""}</b>${j.enabled === 0 ? '<span class="badge">aus</span>' : '<span class="badge ok">aktiv</span>'}</div>
+        <div class="small muted">${j.all ? "alle VMs und Container" + (j.exclude ? ` außer ${esc(j.exclude)}` : "") : esc(String(j.vmid || "").split(",").map((x) => names[x] ? `${names[x]} (${x})` : x).join(", "))} → ${esc(j.storage || "")} · ${esc(j["prune-backups"] || "Speicher-Standard")}</div></div>
+        <button class="btn icon" style="background:var(--card)" data-run="${esc(j.id)}" title="Jetzt ausführen">${icon("play")}</button><button class="btn icon" style="background:var(--card)" data-edit="${esc(j.id)}" title="Bearbeiten">${icon("edit")}</button><button class="btn danger icon" data-del="${esc(j.id)}" title="Löschen">${icon("trash")}</button></div>`).join("")
       : `<div class="empty">Noch keine Zeitpläne</div>`}</div>
 
-    <div class="card"><div class="row spread"><h2 style="margin:0">Proxmox Backup Server</h2><button class="btn" id="pbs-add">${icon("plus")} PBS hinzufügen</button></div>
+    <div class="card"><div class="bc-head"><div class="bc-ico" style="--c:var(--c-lxc)">${icon("disk")}</div><div class="grow"><h2>Proxmox Backup Server</h2></div><button class="btn" id="pbs-add">${icon("plus")} PBS hinzufügen</button></div>
       <p class="small muted">Ein Proxmox Backup Server speichert Backups platzsparend (Deduplizierung) und kann sie prüfen. Er wird in Proxmox als Speicher eingebunden und erscheint danach bei „Jetzt sichern“ und in den Zeitplänen.</p>
       ${pbs.length ? pbs.map((s) => `<div class="row">${icon("disk")} <b>${esc(s.storage)}</b> <span class="small muted">${fmtBytes(s.disk)} / ${fmtBytes(s.maxdisk)}</span></div>`).join("") : '<p class="small muted">Noch kein PBS eingebunden.</p>'}</div>`;
   $("#bk-rescan").onclick = async () => { await act(() => apiPost("backups/rescan"), "Backups neu geprüft"); renderBackupsTab(true); };

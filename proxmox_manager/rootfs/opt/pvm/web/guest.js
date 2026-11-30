@@ -74,9 +74,9 @@ function renderGuestHead(g) {
       <button class="btn" data-a="shutdown">${icon("power")} Herunterfahren</button>
       <button class="btn icon" data-a="more" title="Weitere Aktionen">${icon("more")}</button>`;
   else actions = `<button class="btn primary" data-a="start">${icon("play")} Starten</button><button class="btn icon" data-a="more" title="Weitere Aktionen">${icon("more")}</button>`;
-  $("#g-head").innerHTML = `<div class="dhead"><div class="gicon ${g.type}${g.is_ha ? " ha" : ""}">${icon(ic)}</div>
+  $("#g-head").innerHTML = `<div class="dhead"><div class="bc-ico lg${run ? "" : " off"}" style="--c:${gColor(g)}">${icon(ic)}<i class="st ${esc(paused ? "paused" : g.status)}"></i></div>
     <div><div class="title">${esc(g.name)}</div>
-      <div class="row small muted"><span class="dot ${esc(paused ? "paused" : g.status)}"></span>${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(paused ? "pausiert" : stLabel(g.status))}
+      <div class="row small muted">${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(paused ? "pausiert" : stLabel(g.status))}
         · ${isQ ? "VM" : "Container"} ${g.vmid} · Knoten ${esc(g.node)}
         ${g.is_ha ? `<span class="badge ha" title="Erkannt über ${esc(S.ov.ha_detect || "")}">dieses Home Assistant – geschützt</span>` : ""}
         ${g.lock ? `<span class="badge warn">gesperrt: ${esc(g.lock)}</span>` : ""}
@@ -178,10 +178,10 @@ function renderGuestBody() {
 function renderSummary(g) {
   const cfg = S.detail.config;
   S.rrdTf = S.rrdTf || "hour";
-  $("#g-body").innerHTML = `<div class="stats" id="g-stats"></div>
+  $("#g-body").innerHTML = `<div class="bc-tiles g-tiles" id="g-stats"></div>
     <div class="row spread"><h3 style="margin:8px 0">Verlauf</h3><div class="seg" id="rrd-tf">${[["hour", "Stunde"], ["day", "Tag"], ["week", "Woche"], ["month", "Monat"]].map(([k, l]) => `<button data-tf="${k}" class="${S.rrdTf === k ? "active" : ""}">${l}</button>`).join("")}</div></div>
     <div class="charts" id="g-charts"><div class="empty"><span class="spinner"></span></div></div>
-    ${cfg.description ? `<h3>Notizen</h3><div class="card" style="white-space:pre-wrap;margin:0">${esc(cfg.description)}</div>` : ""}`;
+    ${cfg.description ? `<h3>Notizen</h3><div class="stat" style="white-space:pre-wrap">${esc(cfg.description)}</div>` : ""}`;
   $$("#rrd-tf button").forEach((b) => (b.onclick = () => { S.rrdTf = b.dataset.tf; $$("#rrd-tf button").forEach((x) => x.classList.toggle("active", x === b)); loadRrd(g); }));
   renderSummaryLive(g);
   loadRrd(g);
@@ -193,18 +193,19 @@ function renderSummaryLive(g) {
   const cur = S.detail.current || {};
   const run = g.status === "running";
   const os = g.type === "qemu" ? (OSTYPES[cfg.ostype] || cfg.ostype || "–") : (cfg.ostype || "–");
+  const C = gColor(g);
   el.innerHTML = [
-    ["Status", esc(stLabel(g.status)) + (cur.ha?.managed ? " · HA" : "")],
-    ["CPU", run ? fmtPct(g.cpu * 100) + ` von ${g.maxcpu}` : `${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"}`],
-    ["RAM", run ? `${fmtBytes(g.mem)} / ${fmtBytes(g.maxmem)}` : fmtBytes(g.maxmem)],
-    [g.type === "lxc" ? "Speicher" : "Festplatte", g.type === "lxc" && run ? `${fmtBytes(g.disk)} / ${fmtBytes(g.maxdisk)}` : fmtBytes(g.maxdisk)],
-    ["Laufzeit", run ? fmtUptime(g.uptime) : "–"],
-    ["IP-Adresse", (g.ips || []).length ? g.ips.map(esc).join("<br>") : `<span class="muted small">${run && g.type === "qemu" ? "Gast-Agent nicht aktiv" : "–"}</span>`],
-    ["Netzwerk", run ? `↓ ${fmtRate(g.rates?.netin)}<br>↑ ${fmtRate(g.rates?.netout)}` : "–"],
-    ["Datenträger", run ? `R ${fmtRate(g.rates?.diskread)}<br>W ${fmtRate(g.rates?.diskwrite)}` : "–"],
-    ["Betriebssystem", esc(os)],
-    ["Autostart", cfg.onboot ? "ja" : "nein"],
-  ].map(([l, v]) => `<div class="stat"><span>${l}</span><b style="font-size:15px">${v}</b></div>`).join("");
+    ["power", "Status", esc(stLabel(g.status)) + (cur.ha?.managed ? " · HA" : ""), null, run ? "var(--ok)" : "var(--muted)"],
+    ["cpu", "CPU", run ? fmtPct(g.cpu * 100) + ` <small class="muted">von ${g.maxcpu}</small>` : `${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"}`, run ? g.cpu : null, C],
+    ["ram", "Arbeitsspeicher", run ? `${fmtBytes(g.mem)} <small class="muted">/ ${fmtBytes(g.maxmem)}</small>` : fmtBytes(g.maxmem), run && g.maxmem ? g.mem / g.maxmem : null, C],
+    ["disk", g.type === "lxc" ? "Speicher" : "Festplatte", g.type === "lxc" && run ? `${fmtBytes(g.disk)} <small class="muted">/ ${fmtBytes(g.maxdisk)}</small>` : fmtBytes(g.maxdisk), g.type === "lxc" && run && g.maxdisk ? g.disk / g.maxdisk : null, C],
+    ["backup", "Laufzeit", run ? fmtUptime(g.uptime) : "–", null, C],
+    ["net", "IP-Adresse", (g.ips || []).length ? esc(g.ips[0]) : `<small class="muted">${run && g.type === "qemu" ? "Gast-Agent fehlt" : "–"}</small>`, null, C],
+    ["net", "Netzwerk", run ? `↓ ${fmtRate(g.rates?.netin)} <small class="muted">↑ ${fmtRate(g.rates?.netout)}</small>` : "–", null, "var(--ok)"],
+    ["disk", "Datenträger", run ? `W ${fmtRate(g.rates?.diskwrite)} <small class="muted">R ${fmtRate(g.rates?.diskread)}</small>` : "–", null, "var(--warn)"],
+    [g.type === "qemu" && String(cfg.ostype || "").startsWith("w") ? "win" : "linux", "Betriebssystem", esc(os), null, C],
+    ["play", "Autostart", cfg.onboot ? "ja" : "nein", null, cfg.onboot ? "var(--ok)" : "var(--muted)"],
+  ].map(([ic, l, v, f, c]) => tile(ic, l, v, f, c)).join("");
 }
 async function loadRrd(g) {
   const box = $("#g-charts");
@@ -214,7 +215,7 @@ async function loadRrd(g) {
     pts.forEach((p) => { p.cpu_pct = p.cpu != null ? p.cpu * 100 : null; });
     box.innerHTML = `
       <div class="chart"><b class="small">CPU</b>${lineChart(pts, [{ key: "cpu_pct", color: "var(--accent)", label: "CPU %" }], { max: 100, fmt: (v) => v.toFixed(0) + " %" })}</div>
-      <div class="chart"><b class="small">Arbeitsspeicher</b>${lineChart(pts, [{ key: "mem", color: "#8e5cff", label: "belegt" }, { key: "maxmem", color: "var(--muted)", label: "zugewiesen" }], { fmt: fmtBytes })}</div>
+      <div class="chart"><b class="small">Arbeitsspeicher</b>${lineChart(pts, [{ key: "mem", color: "#8e5cff", label: "belegt" }, { key: "maxmem", color: "var(--muted)", label: "zugewiesen", fill: false }], { fmt: fmtBytes })}</div>
       <div class="chart"><b class="small">Netzwerk</b>${lineChart(pts, [{ key: "netin", color: "var(--ok)", label: "empfangen" }, { key: "netout", color: "var(--accent2)", label: "gesendet" }], { fmt: fmtRate })}</div>
       <div class="chart"><b class="small">Datenträger</b>${lineChart(pts, [{ key: "diskread", color: "var(--warn)", label: "lesen" }, { key: "diskwrite", color: "var(--bad)", label: "schreiben" }], { fmt: fmtRate })}</div>`;
   } catch (e) { if (box) box.innerHTML = `<div class="muted small">${esc(e.message)}</div>`; }
@@ -232,7 +233,7 @@ function pendingOf(key) {
   return "";
 }
 function hwRow(ic, label, value, key, buttons) {
-  return `<div class="hic">${icon(ic)}</div><div class="hk">${label}</div><div class="hv">${value}${key ? pendingOf(key) : ""}</div><div class="hb">${buttons || ""}</div>`;
+  return `<div class="hrow"><div class="hic">${icon(ic)}</div><div class="hk">${label}</div><div class="hv">${value}${key ? pendingOf(key) : ""}</div><div class="hb">${buttons || ""}</div></div>`;
 }
 const hb = (act, key, label, cls = "") => `<button class="btn ${cls}" data-hw="${act}" data-key="${esc(key)}">${label}</button>`;
 

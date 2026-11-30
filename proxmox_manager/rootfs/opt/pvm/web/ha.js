@@ -10,7 +10,10 @@ function renderHA(full) {
   const m = ov.mqtt || {};
   const ha = ov.guests.find((g) => g.is_ha);
   const hidden = new Set(ov.hidden_entities || []);
-  el.innerHTML = `<div class="grid">
+  el.innerHTML = `<div class="card"><div class="row spread"><div><h2 style="margin:0">Verbindung zu Proxmox</h2>
+      <div class="small muted">${esc(ov.host || "–")} · ${esc(ov.user || "")} · ${ov.auth === "token" ? "API-Token" : "Benutzer + Passwort"}</div></div>
+      <div class="row"><button class="btn" id="diag">${icon("copy")} Diagnose für Fehlermeldung</button><button class="btn" id="su-open">${icon("edit")} Verbindung ändern</button></div></div></div>
+    <div class="grid fit">
     <div class="card"><h2>Entitäten (MQTT)</h2>
       <p>${m.connected ? '<span class="badge ok">verbunden</span>' : '<span class="badge bad">nicht verbunden</span>'} · ${m.entities || 0} Entitäten</p>
       ${m.error ? `<div class="banner warn" style="margin:8px 0">${esc(m.error)}</div>` : ""}
@@ -38,6 +41,15 @@ function renderHA(full) {
       ${ov.cert_warning ? `<button class="btn danger solid" id="cert-ok">Neues Zertifikat bestätigen</button>` : ""}</div>
     <div class="card"><h2>Gäste in Home Assistant</h2><div class="table-wrap"><table><tr><th>Gerät in HA</th><th>ID</th><th>Name</th><th>Typ</th><th>Entitäten-Präfix</th></tr>
       ${ov.guests.filter((g) => !g.template).map((g) => `<tr><td><input type="checkbox" data-v="${g.vmid}" ${hidden.has(g.vmid) ? "" : "checked"}></td><td>${g.vmid}</td><td>${esc(g.name)}${g.is_ha ? ' <span class="badge ha">HA</span>' : ""}</td><td>${g.type === "qemu" ? "VM" : "Container"}</td><td class="mono small">*.pvm_${g.vmid}_…</td></tr>`).join("")}</table></div></div>`;
+  $("#su-open").onclick = () => showTab("setup");
+  $("#diag").onclick = async () => {
+    const d = await apiGet("diagnostics").catch((e) => ({ text: "Fehler: " + e.message }));
+    const r = await ask(`<h2>Diagnose</h2><p class="small muted">Diese Angaben helfen bei einer Fehlermeldung auf GitHub. Passwörter, Benutzernamen und die letzten Stellen der IP-Adressen sind entfernt.</p>
+      <pre class="log no-tr" id="diag-text">${esc(d.text)}</pre>
+      <div class="actions"><a class="btn" href="https://github.com/IngoPodolak/proxmox-manager/issues/new?template=bug.yml" target="_blank" rel="noopener">Fehler melden</a>
+      <button class="btn" value="cancel" formnovalidate>Schließen</button><button class="btn primary" value="copy">${icon("copy")} Kopieren</button></div>`, { wide: true });
+    if (r?._btn === "copy") { try { await navigator.clipboard.writeText(d.text); toast("Kopiert"); } catch (e) { toast("Kopieren nicht möglich – bitte markieren und kopieren"); } }
+  };
   $("#nt-test").onclick = () => act(() => apiPost("notifications/test"), "Testmeldung gesendet");
   apiGet("notifications").then((d) => {
     const l = $("#nt-list");

@@ -10,6 +10,17 @@ entities for every VM and container.
 > **Beta / private project.** Built for my own homelab and shared as-is, without any support promise.
 > The app gets root access to Proxmox – read the [security notes](proxmox_manager/DOCS.md#security) first.
 
+![Overview](docs/screenshots/overview.png)
+
+| | |
+|---|---|
+| ![VM details](docs/screenshots/vm.png) | ![Hardware](docs/screenshots/hardware.png) |
+| ![Create a VM](docs/screenshots/create.png) | ![Backups](docs/screenshots/backups.png) |
+| ![Maintenance](docs/screenshots/maintenance.png) | ![Setup wizard](docs/screenshots/setup.png) |
+| ![Light mode](docs/screenshots/overview-light.png) | ![Protection of the HA VM](docs/screenshots/ha-protection.png) |
+
+<sub>Screenshots with example data.</sub>
+
 ## Features
 
 - **Overview** of nodes, storage, VMs and containers with live usage
@@ -25,9 +36,26 @@ entities for every VM and container.
 - **Home Assistant entities** via MQTT: status, CPU, RAM, network, IP, switches and buttons – no extra Proxmox integration needed
 - **Protection of the Home Assistant VM**: reboot/shutdown only with double confirmation, deletion blocked
 - **Cluster aware**: all nodes, migration between nodes
+- **Setup wizard**: tests the connection, shows the certificate fingerprint, stores credentials in `secrets.yaml`
+- **Maintenance**: CPU/disk temperatures, SMART, ZFS, package updates in containers, notifications
+- **Backups**: last backup per guest, schedules, Proxmox Backup Server
+- **Dashboard card** `custom:proxmox-manager-card`
 - **Credentials in `secrets.yaml`**, certificate fingerprint check, CSRF protection
+- Look in the style of Bubble Card, light and dark mode, works on phones
 
-UI language: German (English planned).
+UI languages: German and English (automatic, or option `language`). Translations live in
+`web/lang/<language>.json` – new languages are welcome.
+
+## Getting started
+
+1. Add the repository with the button above and install **Proxmox Manager**.
+2. Start it and open it from the sidebar – the setup wizard guides you through the connection.
+
+## Bugs and ideas
+
+Please use the [issue forms](https://github.com/IngoPodolak/proxmox-manager/issues/new/choose). The app creates
+ready-to-paste diagnostics under *Home Assistant → Diagnostics for bug report* (without passwords).
+Security issues: see [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -47,6 +75,15 @@ HA-Entitäten für jede VM und jeden Container.
 - **Snapshots und Backups**, **Community Scripts**, **ISO-Dateien** hochladen oder per URL laden
 - **HA-Entitäten** über MQTT – keine weitere Proxmox-Integration nötig
 - **Schutz der eigenen HA-VM**, **Cluster-fähig**, **Zugangsdaten in der `secrets.yaml`**
+- **Einrichtungsassistent**, **Wartung** (Temperaturen, SMART, ZFS, Container-Updates), **Benachrichtigungen**,
+  **Backup-Überblick und Zeitpläne**, **Dashboard-Karte**
+- Optik im Bubble-Card-Stil, hell und dunkel, auch auf dem Handy; Oberfläche Deutsch und Englisch
+
+**Loslegen:** Repository mit dem Knopf oben hinzufügen, **Proxmox Manager** installieren, starten und in der
+Seitenleiste öffnen – der Einrichtungsassistent führt durch die Verbindung.
+
+**Fehler und Ideen:** über die [Issue-Formulare](https://github.com/IngoPodolak/proxmox-manager/issues/new/choose);
+die App erzeugt dafür unter *Home Assistant → Diagnose für Fehlermeldung* fertige Angaben ohne Passwörter.
 
 Details: [DOCS.md](proxmox_manager/DOCS.md)
 

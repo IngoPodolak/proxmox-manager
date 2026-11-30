@@ -1,0 +1,44 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet / Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Am schnellsten geht es mit der **Diagnose** aus der App:
+        *Proxmox Manager → Home Assistant → Diagnose für Fehlermeldung → Kopieren*.
+        Thanks for reporting! The quickest way is the **diagnostics** from the app:
+        *Proxmox Manager → Home Assistant → Diagnostics for bug report → Copy*.
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Was hast du gemacht, was hast du erwartet, was kam stattdessen? / What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnose / Diagnostics
+      description: Aus der App kopiert (enthält keine Passwörter) / Copied from the app (contains no passwords)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Protokoll / Log
+      description: Einstellungen → Apps → Proxmox Manager → Protokoll (relevante Zeilen) / Settings → Apps → Proxmox Manager → Log (relevant lines)
+      render: text
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Aufbau / Setup
+      multiple: true
+      options:
+        - Einzelner Proxmox-Server / single node
+        - Cluster
+        - Home Assistant läuft als VM auf Proxmox / HA runs as VM on Proxmox
+        - Home Assistant läuft woanders / HA runs elsewhere
+        - ARM (aarch64)
+        - API-Token

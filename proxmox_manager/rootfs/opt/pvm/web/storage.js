@@ -20,7 +20,7 @@ function renderStorage(full) {
   for (const s of S.ov.storages) (byNode[s.node] = byNode[s.node] || []).push(s);
   el.innerHTML = `<div class="toolbar"><button class="btn primary" id="st-iso">${icon("cd")} ISO hinzufügen</button><button class="btn" id="st-tpl">${icon("lxc")} Container-Vorlage herunterladen</button></div>
     ${Object.entries(byNode).map(([node, list]) => `<h3>${esc(node)}</h3><div class="grid">${list.map((s) => `<div class="card" style="margin:0;cursor:pointer" data-st="${esc(s.key)}">
-      <div class="row spread"><b>${icon("disk")} ${esc(s.storage)}</b><span class="badge">${esc(s.type || "")}</span></div>
+      <div class="bc-head"><div class="bc-ico" style="--c:var(--c-lxc)">${icon("disk")}</div><div class="grow"><b>${esc(s.storage)}</b></div><span class="badge">${esc(s.type || "")}</span></div>
       <div data-meter="${esc(s.key)}">${s.maxdisk ? meter("Belegt", s.disk, s.maxdisk, `${fmtBytes(s.disk)} / ${fmtBytes(s.maxdisk)}`) : `<div class="small muted">${s.status === "available" ? "" : esc(s.status || "nicht verfügbar")}</div>`}</div>
       <div class="small muted">${s.content.filter(Boolean).map((c) => esc(CONTENT[c] || c)).join(" · ")}${s.shared ? " · gemeinsam" : ""}</div></div>`).join("")}</div>`).join("")}
     <div id="st-content"></div>`;

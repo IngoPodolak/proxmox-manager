@@ -7,10 +7,15 @@
 
 ## Einrichtung
 
-1. Unter **Konfiguration** eintragen:
-   - **Proxmox-Host**: IP-Adresse des Proxmox-Servers, z. B. `192.168.0.10`
-   - **Anmeldung** `password`, **Benutzer** `root@pam`, **Passwort**
-2. App starten und **In der Seitenleiste anzeigen** einschalten.
+1. App installieren, starten und **In der Seitenleiste anzeigen** einschalten.
+2. Proxmox Manager öffnen – beim ersten Start erscheint der **Einrichtungsassistent**:
+   Adresse des Proxmox-Servers, Benutzer (`root@pam`) und Passwort eingeben, **Verbindung testen**,
+   Zertifikat-Fingerabdruck vergleichen, **Speichern**. Der Assistent legt das Passwort in der
+   `secrets.yaml` ab, trägt `!secret pvm_proxmox_password` in die Konfiguration ein und startet die App neu.
+3. Später ändern: **Home Assistant → Verbindung ändern**.
+
+Wer lieber von Hand einträgt: unter **Konfiguration** `host`, `auth_method`, `username` und `password`
+setzen (siehe unten) und die App neu starten.
 
 ### Benutzer/Passwort oder API-Token?
 
@@ -178,6 +183,33 @@ hide_stopped: false
 
 RDP/VNC/SSH-Knöpfe in der Karte öffnen den Fernzugang direkt (nur für Administratoren).
 
+## Häufige Fragen
+
+**Die VM startet nicht / „Festplatte nicht gefunden“.** Meist hängt noch eine Platte oder ein USB-/PCI-Gerät
+an der VM, das es nicht mehr gibt oder das schon an eine andere VM durchgereicht ist. Unter
+*VM → Hardware* entfernen.
+
+**Herunterfahren tut nichts (vor allem Windows).** Ohne QEMU-Gast-Agent bekommt das Betriebssystem das
+Signal oft nicht. Gast-Agent in der VM installieren (Windows: VirtIO-Treiber-ISO → `virtio-win-guest-tools`)
+und unter *Optionen* einschalten. Bis dahin bietet die App nach der Wartezeit **Ausschalten erzwingen** an.
+
+**Keine IP-Adresse / kein RDP-Knopf.** Die IP kommt vom Gast-Agent (VMs) bzw. von Proxmox (Container).
+RDP/VNC/SSH-Knöpfe erscheinen, sobald der Port erreichbar ist (Prüfung jede Minute).
+
+**Keine Temperaturen.** Brauchen die Anmeldung als `root@pam` mit Passwort und das Paket `lm-sensors` auf
+dem Host – *Wartung → In Shell installieren*.
+
+**„Das Zertifikat von Proxmox hat sich geändert“.** Nach einer Neuinstallation oder einem neuen Zertifikat
+normal. Fingerabdruck in Proxmox vergleichen (*Knoten → System → Zertifikate*) und unter *Home Assistant*
+bestätigen. Bei unerwarteter Meldung nicht bestätigen.
+
+**„Unknown secret“ beim Speichern.** Home Assistant liest die `secrets.yaml` nur alle paar Sekunden neu ein.
+Der Assistent wartet automatisch bis zu zwei Minuten.
+
+**Fehler melden.** *Home Assistant → Diagnose für Fehlermeldung → Kopieren* und in das
+[Issue-Formular](https://github.com/IngoPodolak/proxmox-manager/issues/new/choose) einfügen – Passwörter,
+Benutzernamen und IP-Adressen sind darin entfernt.
+
 ## Sicherheit
 
 Die App verwaltet Proxmox mit vollen Rechten. Bitte diese Punkte kennen:
@@ -201,10 +233,11 @@ Die App verwaltet Proxmox mit vollen Rechten. Bitte diese Punkte kennen:
 
 ### Setup
 
-1. In **Configuration** enter the **Proxmox host** (IP address), **auth_method** `password`, **username**
-   `root@pam` and the **password** – ideally as `"!secret proxmox_password"` (with quotes) and the value in
-   `secrets.yaml`.
-2. Start the app and enable **Show in sidebar**.
+1. Install and start the app, enable **Show in sidebar**.
+2. Open Proxmox Manager – on first start the **setup wizard** appears: enter the Proxmox address, user
+   (`root@pam`) and password, **test the connection**, compare the certificate fingerprint and **save**.
+   The wizard stores the password in `secrets.yaml`, sets `!secret pvm_proxmox_password` in the
+   configuration and restarts the app. Change it later under **Home Assistant → Change connection**.
 
 Password login (`root@pam`) is required for the host shell and Community Scripts; API tokens work for
 everything else. Two-factor authentication is not supported.
@@ -233,8 +266,22 @@ layout) under **VM → Fernzugang**. Passwords are stored in `secrets.yaml` (`pv
 Overview → **Externe Server → Server hinzufügen**: PCs, NAS or other servers outside Proxmox with online
 status, Wake-on-LAN (MAC address needed) and RDP/VNC/SSH.
 
+### FAQ
+
+- **VM does not start:** usually a disk, USB or PCI device that no longer exists or is passed through to
+  another VM – remove it under *VM → Hardware*.
+- **Shutdown does nothing (Windows):** install the QEMU guest agent (VirtIO ISO → `virtio-win-guest-tools`)
+  and enable it under *Options*; meanwhile the app offers **force stop** after the timeout.
+- **No temperatures:** need `root@pam` password login and `lm-sensors` on the host (*Maintenance*).
+- **Certificate changed:** normal after reinstalling or a new certificate – compare and confirm under
+  *Home Assistant*; do not confirm if unexpected.
+- **Report a bug:** *Home Assistant → Diagnostics for bug report → Copy* and paste it into the
+  [issue form](https://github.com/IngoPodolak/proxmox-manager/issues/new/choose).
+
+The interface follows the light/dark mode of the browser; the sun/moon button switches manually.
+
 ### Security
 
-See the German section „Sicherheit“ above: admin-only, ingress-only, credentials in `secrets.yaml`,
+See [SECURITY.md](https://github.com/IngoPodolak/proxmox-manager/blob/main/SECURITY.md) and the German section „Sicherheit“ above: admin-only, ingress-only, credentials in `secrets.yaml`,
 certificate fingerprint pinning (`ssl_fingerprint`) and change detection, CSRF protection, host network
 for Wake-on-LAN. Community Scripts are third-party code running as root on the Proxmox host.

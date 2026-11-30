@@ -34,6 +34,7 @@ const ICONS = {
   linux: "M12 2c-1.7 0-3 1.6-3 4 0 1.2.2 2.2-.6 3.4C7 11.4 5 14 5 17c0 1 .4 2 1 2.6-.6.4-1 1-1 1.4 0 .6.6 1 2 1h2c.8 0 1.4-.4 1.7-1h2.6c.3.6.9 1 1.7 1h2c1.4 0 2-.4 2-1 0-.4-.4-1-1-1.4.6-.6 1-1.6 1-2.6 0-3-2-5.6-3.4-7.6-.8-1.2-.6-2.2-.6-3.4 0-2.4-1.3-4-3-4m-1 3a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6m2 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6m-1 3c.7 0 1.5.4 1.5.8s-.8.8-1.5.8-1.5-.4-1.5-.8.8-.8 1.5-.8",
   other: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1 17h-2v-2h2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 0 0 14 9a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.68-.93 2.25",
   backup: "M12 3a9 9 0 0 0-9 9H0l4 4 4-4H5a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 12 3m-1 5v5l4.25 2.52.77-1.28-3.52-2.09V8z",
+  temp: "M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0m-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1",
   copy: "M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z",
 };
 const icon = (n, cls = "") => `<svg viewBox="0 0 24 24" class="${cls}"><path fill="currentColor" d="${ICONS[n] || ICONS.other}"/></svg>`;
@@ -216,7 +217,7 @@ function openGuest(key) { S.guestKey = key; S.gtab = S.gtab && S.lastGuest === k
 function fromHash() {
   const h = location.hash.replace(/^#/, "");
   if (h.startsWith("guest/")) { S.guestKey = h.slice(6); showTab("guest", false); }
-  else if (h && $(`nav button[data-tab="${h}"]`)) showTab(h, false);
+  else if (h === "setup" || (h && $(`nav button[data-tab="${h}"]`))) showTab(h, false);
   else showTab("overview", false);
 }
 $$("nav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
@@ -245,7 +246,7 @@ function guestByKey(k) { return (S.ov?.guests || []).find((g) => g.key === k); }
 function render(full = false) {
   renderBanner();
   const ov = S.ov;
-  $("#hdr-info").innerHTML = ov ? `${ov.cluster ? "Cluster " + esc(ov.cluster.name) + " · " : ""}${ov.version ? "PVE " + esc(ov.version) : ""}${ov.host ? " · " + esc(ov.host) : ""}` : "";
+  $("#hdr-info").innerHTML = ov ? `<span class="hdr-chip"><span class="dot ${ov.error ? "offline" : "online"}"></span>${ov.cluster ? "Cluster " + esc(ov.cluster.name) + " · " : ""}${ov.version ? "PVE " + esc(ov.version) : ""}${ov.host ? " · " + esc(ov.host) : ""}</span>` : "";
   if (S.tab === "overview") renderOverview();
   else if (S.tab === "guest") renderGuest(full);
   else if (S.tab === "create") renderCreate(full);
@@ -255,55 +256,74 @@ function render(full = false) {
   else if (S.tab === "ha") renderHA(full);
   else if (S.tab === "backups") renderBackupsTab(full);
   else if (S.tab === "maint") renderMaintenance(full);
+  else if (S.tab === "setup") { if (full) renderSetup(true); }
+  // Beim ersten Start direkt zum Einrichtungsassistenten
+  if (ov && !ov.configured && !S.setupShown && S.tab !== "setup") { S.setupShown = true; showTab("setup"); }
 }
 function renderBanner() {
   const b = $("#banner");
   const ov = S.ov;
   let html = "";
   if (S.loadError) html = `<div class="banner bad">Die App antwortet nicht: ${esc(S.loadError)}</div>`;
-  else if (ov && !ov.configured) html = `<div class="banner warn"><b>Noch nicht eingerichtet.</b> Bitte in Home Assistant unter <i>Einstellungen → Apps → Proxmox Manager → Konfiguration</i> die Adresse des Proxmox-Servers und die Zugangsdaten eintragen und die App neu starten.</div>`;
+  else if (ov && !ov.configured) html = S.tab === "setup" ? "" : `<div class="banner warn"><b>Noch nicht eingerichtet.</b> <a href="#setup">Jetzt einrichten</a> – Adresse und Zugangsdaten werden getestet und sicher gespeichert.</div>`;
   else if (ov && ov.cert_warning) html = `<div class="banner bad"><b>Sicherheitswarnung:</b> Das Zertifikat von Proxmox (${esc(ov.cert_warning.join(", "))}) hat sich geändert. Das passiert nach einer Neuinstallation oder einem neuen Zertifikat – oder wenn sich jemand im Netz dazwischenschaltet. Die App sendet das Passwort so lange nicht. Prüfen und bestätigen unter <a href="#ha">Home Assistant</a>.</div>`;
   else if (ov && ov.error) html = `<div class="banner bad"><b>Proxmox meldet einen Fehler:</b> ${esc(ov.error)}</div>`;
   if (b.innerHTML !== html) b.innerHTML = html;
 }
 
+function gColor(g) { return g.is_ha ? "var(--c-ha)" : g.type === "qemu" ? "var(--c-vm)" : "var(--c-lxc)"; }
+function gbar(label, frac, txt, c) {
+  const pct = Math.max(0, Math.min(100, (frac || 0) * 100));
+  return `<div class="gbar" style="--c:${pct > 90 ? "var(--bad)" : pct > 75 ? "var(--warn)" : c}"><i style="width:${pct.toFixed(1)}%"></i><span>${label}</span><b>${txt}</b></div>`;
+}
 function guestTile(g) {
   const run = g.status === "running";
   const busy = S.busy[g.key];
   const ic = g.is_ha ? "ha" : g.type === "qemu" ? "vm" : "lxc";
-  const memPct = g.maxmem ? (100 * g.mem) / g.maxmem : 0;
+  const c = gColor(g);
+  const upd = S.ov.ct_updates?.[g.vmid] > 0, idle = S.ov.idle?.[g.vmid];
   return `<div class="guest${g.template ? " tpl" : ""}" data-key="${esc(g.key)}">
-    <div class="top"><div class="gicon ${g.type}${g.is_ha ? " ha" : ""}">${icon(ic)}</div>
+    <div class="top"><div class="bc-ico${run ? "" : " off"}" style="--c:${c}">${icon(ic)}<i class="st ${esc(g.status)}"></i></div>
       <div class="grow"><div class="name" title="${esc(g.name)}">${esc(g.name)}</div>
-        <div class="sub"><span class="dot ${esc(g.status)}"></span>${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(stLabel(g.status))}
-        · ${g.type === "qemu" ? "VM" : "CT"} ${g.vmid}${S.ov.nodes.length > 1 ? " · " + esc(g.node) : ""}${g.template ? ' · <span class="badge">Vorlage</span>' : ""}${g.is_ha ? ' <span class="badge ha">dieses HA</span>' : ""}${g.lock ? ` <span class="badge warn">${esc(g.lock)}</span>` : ""}</div></div></div>
-    ${run ? `<div class="meters2">${meter("CPU", g.cpu, 1, fmtPct(g.cpu * 100))}${meter("RAM", g.mem, g.maxmem, fmtBytes(g.mem) + " / " + fmtBytes(g.maxmem))}</div>`
-      : `<div class="small muted">${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"} · ${fmtBytes(g.maxmem)} RAM · ${fmtBytes(g.maxdisk)} Festplatte</div>`}
-    <div class="row spread"><div class="small muted ellip">${run ? (g.ips?.length ? esc(g.ips[0]) : "") + (g.uptime ? (g.ips?.length ? " · " : "") + "seit " + fmtUptime(g.uptime) : "") : ""}</div>
+        <div class="sub">${busy ? `<span class="spinner"></span> ${esc(POWER_LABEL[busy])} …` : esc(stLabel(g.status))}
+        · ${g.type === "qemu" ? "VM" : "CT"} ${g.vmid}${S.ov.nodes.length > 1 ? " · " + esc(g.node) : ""}${run && g.ips?.length ? " · " + esc(g.ips[0]) : ""}</div></div>
       <div class="quick">${g.template ? "" : run
-        ? `${remoteBtns(g, "btn ghost")}<button class="btn icon ghost" title="Proxmox-Konsole" data-q="console">${icon("term")}</button><button class="btn icon ghost" title="Neustarten" data-q="reboot">${icon("restart")}</button><button class="btn icon ghost" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
-        : `<button class="btn icon ghost" title="Starten" data-q="start">${icon("play")}</button>`}</div></div>
-    ${g.tags?.length || S.ov.ct_updates?.[g.vmid] > 0 || S.ov.idle?.[g.vmid] ? `<div class="tags">${(g.tags || []).map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}
-      ${S.ov.ct_updates?.[g.vmid] > 0 ? `<span class="badge warn" title="Paket-Updates im Container">${S.ov.ct_updates[g.vmid]} Updates</span>` : ""}
-      ${S.ov.idle?.[g.vmid] ? `<span class="badge info" title="Wird bei Leerlauf automatisch ausgeschaltet">Auto-Aus ${S.ov.idle[g.vmid].hours} h</span>` : ""}</div>` : ""}
+        ? `${remoteBtns(g, "btn")}<button class="btn" title="Proxmox-Konsole" data-q="console">${icon("term")}</button><button class="btn" title="Herunterfahren" data-q="shutdown">${icon("power")}</button>`
+        : `<button class="btn" title="Starten" data-q="start" style="color:var(--ok)">${icon("play")}</button>`}</div></div>
+    ${run ? `<div class="gbars">${gbar("CPU", g.cpu, fmtPct(g.cpu * 100), c)}${gbar("RAM", g.maxmem ? g.mem / g.maxmem : 0, fmtBytes(g.mem), c)}</div>`
+      : `<div class="ginfo">${g.maxcpu} ${g.maxcpu === 1 ? "Kern" : "Kerne"} · ${fmtBytes(g.maxmem)} RAM · ${fmtBytes(g.maxdisk)}${g.template ? " · Vorlage" : ""}</div>`}
+    ${g.is_ha || g.tags?.length || upd || idle || g.lock ? `<div class="tags">${g.is_ha ? '<span class="badge ha">dieses HA · geschützt</span>' : ""}${(g.tags || []).filter((t) => !(g.is_ha && t === "ha")).map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}
+      ${upd ? `<span class="badge warn" title="Paket-Updates im Container">${S.ov.ct_updates[g.vmid]} Updates</span>` : ""}
+      ${idle ? `<span class="badge info" title="Wird bei Leerlauf automatisch ausgeschaltet">Auto-Aus ${idle.hours} h</span>` : ""}
+      ${g.lock ? `<span class="badge warn">${esc(g.lock)}</span>` : ""}</div>` : ""}
   </div>`;
 }
 
+function tile(ic, label, val, frac, c) {
+  return `<div class="bc-tile" style="--c:${c}">${frac != null ? `<div class="fill" style="width:${(Math.min(1, frac) * 100).toFixed(1)}%"></div>` : ""}<div class="bc-ico">${icon(ic)}</div><div><span>${label}</span><b>${val}</b></div></div>`;
+}
 function nodeCard(n) {
   const on = n.status === "online";
   const rootfs = n.rootfs || {};
   const stor = (S.ov.storages || []).filter((s) => s.node === n.name && s.maxdisk);
+  const gs = (S.ov.guests || []).filter((g) => g.node === n.name && !g.template);
+  const run = gs.filter((g) => g.status === "running").length;
+  const t = S.ov.hw?.[n.name]?.cpu_temp;
+  const pc = (f) => (f > .9 ? "var(--bad)" : f > .75 ? "var(--warn)" : "var(--accent)");
   return `<div class="card node-card">
-    <div class="node-head"><div class="ic">${icon("node")}</div>
-      <div class="grow"><b>${esc(n.name)}</b> <span class="dot ${esc(n.status)}"></span> <span class="small muted">${esc(stLabel(n.status))}${n.uptime ? " · seit " + fmtUptime(n.uptime) : ""}</span>
-        <div class="small muted ellip">${esc(n.cpumodel || "")}${n.cpus ? ` · ${n.cpus} Threads` : ""}${n.pveversion ? " · " + esc(n.pveversion.replace("pve-manager/", "PVE ")) : ""}</div></div>
+    <div class="bc-head"><div class="bc-ico lg" style="--c:var(--c-node)">${icon("node")}<i class="st ${esc(n.status)}"></i></div>
+      <div class="grow"><h2>${esc(n.name)}</h2>
+        <div class="bc-sub">${esc(stLabel(n.status))}${n.uptime ? " seit " + fmtUptime(n.uptime) : ""} · ${esc(n.cpumodel || "")}${n.pveversion ? " · " + esc(n.pveversion.replace("pve-manager/", "PVE ").replace(/\/.*/, "")) : ""}</div></div>
       <div class="row">${n.updates ? `<button class="btn" data-n="updates" data-node="${esc(n.name)}"><span class="badge warn">${n.updates}</span> Updates</button>` : ""}
         <button class="btn" data-n="shell" data-node="${esc(n.name)}" ${on ? "" : "disabled"}>${icon("term")} Shell</button>
         <button class="btn icon" data-n="more" data-node="${esc(n.name)}" title="Mehr">${icon("more")}</button></div></div>
-    ${on ? `<div class="meters3">${meter("CPU", n.cpu, 1, fmtPct(n.cpu * 100) + (n.loadavg ? ` · Last ${n.loadavg[0].toLocaleString(window.PVM_LOCALE || "de-DE")}` : ""))}
-      ${meter("RAM", n.mem, n.maxmem, fmtBytes(n.mem) + " / " + fmtBytes(n.maxmem))}
-      ${meter("Systemplatte", rootfs.used ?? n.disk, rootfs.total ?? n.maxdisk, fmtBytes(rootfs.used ?? n.disk) + " / " + fmtBytes(rootfs.total ?? n.maxdisk))}</div>
-      ${stor.length ? `<div class="grid small" style="margin-top:4px">${stor.map((s) => meter(`Speicher ${s.storage}`, s.disk, s.maxdisk, fmtBytes(s.disk) + " / " + fmtBytes(s.maxdisk))).join("")}</div>` : ""}` : ""}
+    ${on ? `<div class="bc-tiles">
+      ${tile("cpu", "CPU" + (n.loadavg ? ` · Last ${n.loadavg[0].toLocaleString(window.PVM_LOCALE || "de-DE")}` : ""), fmtPct(n.cpu * 100), n.cpu, pc(n.cpu))}
+      ${tile("ram", "Arbeitsspeicher", `${fmtBytes(n.mem)} <span class="muted" style="display:inline;font-size:13px">/ ${fmtBytes(n.maxmem)}</span>`, n.mem / n.maxmem, pc(n.mem / n.maxmem))}
+      ${tile("disk", "Systemplatte", `${fmtBytes(rootfs.used ?? n.disk)} <span class="muted" style="display:inline;font-size:13px">/ ${fmtBytes(rootfs.total ?? n.maxdisk)}</span>`, (rootfs.used ?? n.disk) / (rootfs.total ?? n.maxdisk), pc((rootfs.used ?? n.disk) / (rootfs.total ?? n.maxdisk)))}
+      ${tile("vm", "Gäste laufen", `${run} <span class="muted" style="display:inline;font-size:13px">von ${gs.length}</span>`, null, "var(--ok)")}
+      ${t != null ? tile("temp", "CPU-Temperatur", `${Math.round(t)} °C`, null, t > 80 ? "var(--bad)" : t > 70 ? "var(--warn)" : "var(--ok)") : ""}</div>
+      ${stor.length ? `<div class="bc-cols">${stor.map((s) => `<div class="bc-row"><div class="bc-ico" style="--c:var(--c-lxc);width:32px;height:32px">${icon("disk")}</div><div class="grow"><div class="ln"><b>${esc(s.storage)}</b><span class="muted">${fmtBytes(s.disk)} / ${fmtBytes(s.maxdisk)}</span></div><div class="bc-bar" style="--c:${pc(s.disk / s.maxdisk)}"><i style="width:${(100 * s.disk / s.maxdisk).toFixed(1)}%"></i></div></div></div>`).join("")}</div>` : ""}` : ""}
   </div>`;
 }
 
@@ -334,8 +354,8 @@ function renderOverview() {
       <button class="btn primary" id="ov-new">${icon("plus")} Neu anlegen</button>
     </div>
     ${gs.length ? `<div class="grid">${gs.map(guestTile).join("")}</div>` : `<div class="card empty">${ov.guests.length ? "Keine Treffer" : "Noch keine VMs oder Container"}</div>`}
-    ${tpl.length ? `<h3>Vorlagen</h3><div class="grid">${tpl.map(guestTile).join("")}</div>` : ""}
-    <div class="row spread" style="margin-top:8px"><h3>Externe Server</h3><button class="btn" id="ext-add">${icon("plus")} Server hinzufügen</button></div>
+    ${tpl.length ? `<div class="sec-head"><h3>Vorlagen</h3></div><div class="grid">${tpl.map(guestTile).join("")}</div>` : ""}
+    <div class="sec-head"><h3>Externe Server</h3><button class="btn" id="ext-add">${icon("plus")} Server hinzufügen</button></div>
     ${(ov.external || []).filter((e) => !q || `${e.name} ${e.host}`.toLowerCase().includes(q)).length
       ? `<div class="grid">${ov.external.filter((e) => !q || `${e.name} ${e.host}`.toLowerCase().includes(q)).map(extTile).join("")}</div>`
       : `<div class="small muted">Rechner außerhalb von Proxmox (PCs, NAS, andere Server) hier eintragen – mit Status, Wake-on-LAN und RDP/VNC/SSH im Browser.</div>`}`;
@@ -379,12 +399,11 @@ function extTile(e) {
   const on = e.online;
   const [kl, ic] = EXT_KINDS[e.kind] || EXT_KINDS.server;
   return `<div class="guest ext" data-ext="${esc(e.id)}">
-    <div class="top"><div class="gicon extc">${icon(ic)}</div>
+    <div class="top"><div class="bc-ico${on ? "" : " off"}" style="--c:var(--c-ext)">${icon(ic)}<i class="st ${on == null ? "unknown" : on ? "running" : "stopped"}"></i></div>
       <div class="grow"><div class="name">${esc(e.name)}</div>
-        <div class="sub"><span class="dot ${on == null ? "unknown" : on ? "running" : "stopped"}"></span>${on == null ? "prüfe …" : on ? "online" : "offline"} · ${esc(kl)} <span class="badge ext">extern</span></div></div></div>
-    <div class="row spread"><div class="small muted ellip">${esc(e.host)}${e.since && on ? " · seit " + fmtUptime(Date.now() / 1000 - e.since) : ""}</div>
-      <div class="quick">${on ? remoteBtns(e, "btn ghost") : ""}${on && e.ssh_username && (e.has_ssh_password || e.has_ssh_key) ? `<button class="btn icon ghost" data-x="shutdown" title="Herunterfahren (SSH)">${icon("power")}</button>` : ""}${e.mac && !on ? `<button class="btn ghost" data-x="wake" title="Per Wake-on-LAN einschalten">${icon("power")} Wecken</button>` : ""}</div></div>
-    ${e.notes ? `<div class="small muted ellip">${esc(e.notes)}</div>` : ""}
+        <div class="sub">${on == null ? "prüfe …" : on ? "Online" : "Offline"} · ${esc(kl)} · ${esc(e.host)}</div></div>
+      <div class="quick">${on ? remoteBtns(e, "btn") : ""}${on && e.ssh_username && (e.has_ssh_password || e.has_ssh_key) ? `<button class="btn" data-x="shutdown" title="Herunterfahren (SSH)">${icon("power")}</button>` : ""}${e.mac && !on ? `<button class="btn wake" data-x="wake" title="Per Wake-on-LAN einschalten">${icon("power")} Wecken</button>` : ""}</div></div>
+    <div class="tags"><span class="badge ext">extern</span>${e.notes ? `<span class="badge tag">${esc(e.notes)}</span>` : ""}${e.since && on ? `<span class="badge tag">seit ${fmtUptime(Date.now() / 1000 - e.since)}</span>` : ""}</div>
   </div>`;
 }
 
@@ -515,7 +534,9 @@ function lineChart(points, series, opts = {}) {
       d += (pen ? "L" : "M") + x(p.time).toFixed(1) + " " + y(v * (s.scale || 1)).toFixed(1);
       pen = true;
     }
-    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`;
+    const first = d.match(/^M([\d.]+)/), last = d.match(/([\d.]+) [\d.]+$/);
+    const area = s.fill === false || !first || !last ? "" : `<path d="${d}L${last[1]} ${H}L${first[1]} ${H}Z" fill="${s.color}" opacity=".12"/>`;
+    return `${area}<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
   }).join("");
   const grid = [0.25, 0.5, 0.75].map((f) => `<line x1="0" x2="${W}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="var(--line)" stroke-dasharray="3 4"/>`).join("");
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${paths}</svg>

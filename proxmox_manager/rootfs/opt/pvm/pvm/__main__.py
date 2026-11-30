@@ -23,12 +23,41 @@ from .notify import Notifier
 from . import ssh
 from .scripts import Scripts
 from .state import State
+from .setup import Setup
 
-VERSION = "0.5.4"
+VERSION = "0.6.0"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
 log = logging.getLogger("pvm")
+
+
+class RecentLog(logging.Handler):
+    """Letzte Warnungen/Fehler für die Diagnose (ohne Zugangsdaten)."""
+
+    def __init__(self):
+        super().__init__(logging.WARNING)
+        self.items = []
+
+    def emit(self, record):
+        try:
+            self.items.append(f"{record.levelname} {self.format(record)}"[:400])
+            del self.items[:-40]
+        except Exception:  # noqa: BLE001
+            pass
+
+
+RECENT = RecentLog()
+
+
+def _mask(text, opts):
+    """IP-Adressen und Zugangsdaten aus Diagnosetexten entfernen."""
+    text = str(text)
+    for k in ("password", "token_secret", "token_id", "username"):
+        v = str(opts.get(k) or "")
+        if len(v) >= 3:
+            text = text.replace(v, f"<{k}>")
+    return re.sub(r"\b(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}\b", r"\1.x", text)
 
 
 class App:
@@ -38,6 +67,7 @@ class App:
                             format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
         logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
         logging.getLogger("paramiko").setLevel(logging.WARNING)
+        logging.getLogger().addHandler(RECENT)
         self.version = VERSION
         self.settings = config.Settings()
         self.pve = Pve(self.opts)
@@ -54,6 +84,7 @@ class App:
         self.state.listeners.append(lambda: self.bg(self.after_poll()))
         self.scripts = Scripts(self)
         self.mqtt = MqttBridge(self)
+        self.setup = Setup(self)
         self.state.listeners.append(self.mqtt.publish)
         self._bg = set()
         self.addon_info = config.ADDON_INFO
@@ -105,6 +136,31 @@ class App:
                     log.debug("Auffrischen: %s", err)
         self.bg(run())
 
+    def diagnostics(self):
+        import platform  # noqa: PLC0415
+        snap = self.state.snapshot()
+        gs = snap.get("guests") or []
+        lines = [
+            f"Proxmox Manager {VERSION} ({platform.machine()}, Python {platform.python_version()})",
+            f"Proxmox VE: {snap.get('version') or '?'} · Knoten: {len(snap.get('nodes') or [])}"
+            f" · Cluster: {'ja' if snap.get('cluster') else 'nein'}",
+            f"Anmeldung: {'API-Token' if self.pve.token else 'Benutzer/Passwort'}"
+            f" ({'Root' if str(self.pve.user or '').startswith('root@pam') else 'anderer Benutzer'})"
+            f" · Passwort per !secret: {'ja' if self.raw_opts_secret() else 'nein'}",
+            f"Zertifikat: {'angepinnt' if self.pve.pin else 'gemerkt'}{' · WARNUNG geändert' if self.pve.cert_warning else ''}",
+            f"Gäste: {sum(1 for g in gs if g.get('type') == 'qemu')} VMs, {sum(1 for g in gs if g.get('type') == 'lxc')} Container"
+            f" · HA-VM erkannt: {'ja' if any(g.get('is_ha') for g in gs) else 'nein'}",
+            f"Externe Server: {len(self.external.public())}",
+            f"MQTT: {'verbunden' if self.mqtt.status().get('connected') else 'nicht verbunden'}"
+            f" · Entitäten: {self.mqtt.status().get('entities', 0)}",
+            f"SSH zum Host: {'möglich' if not self.pve.token and str(self.pve.user or '').startswith('root@pam') else 'nicht möglich'}",
+            f"Sprache: {self.opts.get('language')} · Abfrage alle {self.opts.get('poll_seconds')} s",
+            f"Letzter Fehler: {snap.get('error') or '–'}",
+            "",
+            "Letzte Warnungen:",
+        ] + (RECENT.items[-20:] or ["–"])
+        return _mask("\n".join(lines), self.opts)
+
     # ------------------------------------------------------------ API
     async def api_get(self, path, q):
         a = self.actions
@@ -119,8 +175,13 @@ class App:
                         last_backup={k: v["ctime"] for k, v in self.backups.last.items()},
                         idle={k: v for k, v in (self.settings.data.get("idle") or {}).items() if v.get("enabled")},
                         language=self.opts.get("language", "auto"),
-                        password_plain=not self.raw_opts_secret())
+                        password_plain=not self.raw_opts_secret(),
+                        hw={n: {"cpu_temp": d.get("cpu_temp")} for n, d in (self.hostinfo.data or {}).items()})
             return snap
+        if path == "setup/info":
+            return self.setup.info()
+        if path == "diagnostics":
+            return {"text": self.diagnostics()}
         routes = {
             "guest": a.detail, "guest/rrd": a.rrd, "guest/backups": a.backups,
             "node/rrd": a.node_rrd, "node/info": a.node_info, "node/isos": a.isos, "node/hardware": a.hardware,
@@ -193,6 +254,10 @@ class App:
                 out["token_secret"] = secrets.set_secret("pvm_proxmox_token", self.opts["token_secret"])
             log.info("Proxmox-Zugangsdaten in die secrets.yaml geschrieben: %s", ", ".join(out.values()) or "–")
             return {"ok": True, "refs": out}
+        if path == "setup/test":
+            return await self.setup.test(body)
+        if path == "setup/save":
+            return await self.setup.save(body)
         if path == "notifications/test":
             await self.notifier.send("test", "Testmeldung", "Benachrichtigungen vom Proxmox Manager funktionieren.")
             return {"ok": True}

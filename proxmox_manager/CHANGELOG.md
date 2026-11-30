@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.6.0
+- **Neue Optik im Bubble-Card-Stil** (wie RAIDPool): runde Karten und Knöpfe, Kacheln mit Füllstand,
+  VMs/Container als Bubble-Buttons, hell/dunkel umschaltbar, besser auf dem Handy
+- **Einrichtungsassistent**: Verbindung testen, Zertifikat vergleichen, Zugangsdaten automatisch in die
+  `secrets.yaml` – beim ersten Start und unter *Home Assistant → Verbindung ändern*
+- **Übersetzung über Sprachdateien** (`web/lang/en.json`), ganze Sätze statt Wortersetzung; automatische Prüfung
+- **Diagnose für Fehlermeldungen** (ohne Passwörter/IP-Adressen), Issue-Formulare, SECURITY.md, FAQ in der Doku
+- Automatische Tests in GitHub Actions
+
 ## 0.5.4
 - Versionsanzeige im Protokoll korrigiert
 
