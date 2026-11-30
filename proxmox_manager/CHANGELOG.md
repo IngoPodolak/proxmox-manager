@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.6.1
+- Hinweis „Passwort in secrets.yaml verschieben“ erschien fälschlich, obwohl schon !secret eingetragen war
+
 ## 0.6.0
 - **Neue Optik im Bubble-Card-Stil** (wie RAIDPool): runde Karten und Knöpfe, Kacheln mit Füllstand,
   VMs/Container als Bubble-Buttons, hell/dunkel umschaltbar, besser auf dem Handy

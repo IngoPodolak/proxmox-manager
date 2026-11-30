@@ -25,7 +25,7 @@ from .scripts import Scripts
 from .state import State
 from .setup import Setup
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 WEB_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 INGRESS_IP = "172.30.32.2"
 
@@ -105,12 +105,15 @@ class App:
             self._after_busy = False
 
     def raw_opts_secret(self):
-        """Steht das Passwort in der Konfiguration als !secret (oder gar nicht)?"""
-        try:
-            with open(config.OPTIONS_FILE, encoding="utf-8") as fh:
-                raw = json.load(fh)
-        except Exception:  # noqa: BLE001
-            return True
+        """Steht das Passwort in der Konfiguration als !secret (oder gar nicht)?
+        Der Supervisor löst !secret in options.json bereits auf – daher die Rohwerte aus seinen App-Infos."""
+        raw = config.ADDON_INFO.get("options")
+        if not isinstance(raw, dict):
+            try:
+                with open(config.OPTIONS_FILE, encoding="utf-8") as fh:
+                    raw = json.load(fh)
+            except Exception:  # noqa: BLE001
+                return True
         from . import secrets  # noqa: PLC0415
         vals = [raw.get("password"), raw.get("token_secret")]
         return all(not v or secrets.is_ref(v) for v in vals)

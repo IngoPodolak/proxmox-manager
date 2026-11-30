@@ -1,6 +1,6 @@
 name: Proxmox Manager
 stage: experimental
-version: "0.6.0"
+version: "0.6.1"
 slug: proxmox_manager
 image: "ghcr.io/ingopodolak/{arch}-proxmox-manager"
 description: >-
