@@ -65,6 +65,7 @@ async def run(chrome):
         await pg.goto(U)
         await grab("overview")
         await dialog("external server dialog", "#ext-add")
+        await dialog("design picker", ".look-btn")
         await dialog("node menu", "[data-n='more']")
         for gt in ["summary", "hardware", "options", "snapshots", "backups", "console", "remote", "ha"]:
             await pg.goto(U + "#guest/qemu/101")

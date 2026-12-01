@@ -20,7 +20,7 @@ header { background: var(--bg); border-bottom: 0; padding: 12px 16px; gap: 12px;
 nav { background: var(--card); border-radius: 22px; padding: 3px; gap: 2px; }
 nav button { border-radius: 19px; padding: 8px 14px; font-weight: 500; }
 nav button:hover:not(.active) { background: var(--card2); color: var(--fg); }
-nav button.active { background: var(--accent); color: #fff; font-weight: 500; }
+nav button.active { background: var(--accent); color: var(--on-acc, #fff); font-weight: 500; }
 .theme-btn { border: 0; height: 40px; width: 40px; border-radius: 20px; background: var(--card); color: var(--fg); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
 .hdr-right { gap: 10px; }
@@ -40,7 +40,7 @@ h3 { font-weight: 500; color: var(--muted); font-size: 12px; text-transform: upp
 button.btn, a.btn { border: 0; border-radius: 18px; padding: 0 14px; min-height: 34px; background: var(--card2); color: var(--fg); font-weight: 500; }
 button.btn:hover:not(:disabled) { filter: brightness(1.12); border: 0; }
 html[data-theme=light] button.btn:hover:not(:disabled) { filter: brightness(.96); }
-button.btn.primary { background: var(--accent); color: #fff; }
+button.btn.primary { background: var(--accent); color: var(--on-acc, #fff); }
 button.btn.danger { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--card2)); }
 button.btn.danger.solid { background: var(--bad); color: #fff; }
 button.btn.ghost { background: transparent; }
@@ -58,11 +58,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 17
 .seg { border: 0; border-radius: 19px; background: var(--card2); padding: 3px; gap: 2px; }
 .seg button { border-radius: 16px; background: transparent; padding: 6px 12px; font-weight: 500; color: var(--muted); }
 .seg button + button { border-left: 0; }
-.seg button.active { background: var(--accent); color: #fff; }
+.seg button.active { background: var(--accent); color: var(--on-acc, #fff); }
 .pills { background: var(--card); border-radius: 22px; padding: 3px; gap: 2px; }
 .pills button { border: 0; border-radius: 19px; background: transparent; font-weight: 500; padding: 7px 14px; color: var(--muted); }
-.pills button.active { background: var(--accent); color: #fff; font-weight: 500; }
-.pills button.active .muted { color: #ffffffb0; }
+.pills button.active { background: var(--accent); color: var(--on-acc, #fff); font-weight: 500; }
+.pills button.active .muted { color: color-mix(in srgb, var(--on-acc, #fff) 70%, transparent); }
 .toolbar input[type=text] { height: 40px; border-radius: 20px; background: var(--card); padding: 0 16px; }
 .toolbar button.btn.primary { min-height: 40px; border-radius: 20px; padding: 0 18px; }
 label.check { border: 0; background: var(--card2); border-radius: 18px; padding: 10px 12px; }
@@ -146,7 +146,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .dhead .title { font-weight: 500; font-size: 20px; }
 .subtabs { border: 0; background: var(--card2); border-radius: 22px; padding: 3px; gap: 2px; display: inline-flex; max-width: 100%; margin: 16px 0; }
 .subtabs button { border: 0; border-radius: 19px; padding: 7px 14px; margin: 0; font-weight: 500; }
-.subtabs button.active { background: var(--accent); color: #fff; border: 0; font-weight: 500; }
+.subtabs button.active { background: var(--accent); color: var(--on-acc, #fff); border: 0; font-weight: 500; }
 .hw { gap: 6px 12px; }
 .hw > div { border-bottom: 0; }
 .hw .hic { width: 34px; height: 34px; border-radius: 50%; background: var(--card2); color: var(--accent); }
@@ -204,7 +204,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 
 /* Einrichtungsassistent */
 .setup .wiz-sec h3 { display: flex; align-items: center; gap: 8px; }
-.su-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0; }
+.su-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-acc, #fff); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0; }
 .setup .seg { margin: 4px 0 6px; }
 .setup .bc-row { background: var(--card); }
 .setup .banner { border-radius: 16px; }

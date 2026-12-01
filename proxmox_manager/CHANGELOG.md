@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.8.0
+- **10 Designs wie in RAIDPool**: Bubble dunkel/hell, Bernstein-Glas, OLED schwarz, OLED rot (Amoled),
+  HA Standard dunkel/hell, Mushroom dunkel/hell und „Folgt HA-Theme“ (übernimmt das aktive HA-Theme live)
+- **Milchglas** in vier Stufen (automatisch, aus, leicht, mittel, stark); auf schwachen Geräten ohne Unschärfe
+- Auswahl über den Paletten-Knopf oben rechts, je ein Design für hell und dunkel, gespeichert pro Browser
+
 ## 0.7.0
 - **Logos** statt Standard-Symbolen: Windows, Home Assistant, Ubuntu, Debian, Pi-hole, Docker, Plex, Synology u. v. m.
   (erkannt aus Name, Tags oder Betriebssystem); Proxmox-Logo für den Server
